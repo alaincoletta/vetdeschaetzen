@@ -1,0 +1,334 @@
+// Runs the hero: the galloping horse, the world sliding under it, and the
+// hand-held detector plate that follows the pointer and shows the skeleton.
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { FRAME_COUNT } from './landmarks'
+import { Skeleton, type Anchor } from './skeleton'
+import { Radiograph } from './xray'
+import { Dust } from './dust'
+import { PALETTE, World } from './world'
+
+/** Seconds per stride. A real gallop is about twice as fast; this is slowed enough to read the limbs. */
+const STRIDE_TIME = 1.08
+/** Ground covered per stride, measured from the hooves' stance phase (model units ≈ cm). */
+const STRIDE_LENGTH = 395
+const GROUND_Y = -2.5
+const HOLD_TIME = 2.4
+const FOV = 26
+
+export interface PlateView {
+  x: number; y: number; width: number; height: number; rotation: number
+  /** true while the pointer is carrying the plate, false while it rests in its dock */
+  carried: boolean
+  /** 0 when live, otherwise the fraction of the held exposure still remaining */
+  hold: number
+  label: string
+  detail: string
+}
+
+export interface HeroOptions {
+  /** Element the canvas is mounted into. */
+  stage: HTMLElement
+  /** Element that receives pointer input and defines the hero's size. */
+  container: HTMLElement
+  onPlate(view: PlateView): void
+  onReady?(): void
+}
+
+export class HeroEngine {
+  private readonly renderer: THREE.WebGLRenderer
+  private readonly scene = new THREE.Scene()
+  private readonly camera = new THREE.PerspectiveCamera(FOV, 1, 50, 20000)
+  private readonly world: World
+  private readonly radiograph = new Radiograph()
+  private readonly skeleton: Skeleton
+  private readonly dust = new Dust(PALETTE.sand.clone().lerp(new THREE.Color('#fff6e6'), 0.45))
+  private readonly canvas = document.createElement('canvas')
+  private horse?: THREE.Mesh
+  private readonly opts: HeroOptions
+  private readonly abort = new AbortController()
+  private readonly resizeObserver: ResizeObserver
+  private readonly visibility: IntersectionObserver
+  private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+  private width = 1
+  private height = 1
+  private raf = 0
+  private last = 0
+  private phase = 0.2 // position in the stride, 0..1
+  private onScreen = true
+  private disposed = false
+
+  // plate
+  private readonly plate = { x: 0, y: 0, vx: 0, vy: 0, rotation: 0, width: 300, height: 240, opacity: 0, flash: 0 }
+  private readonly pointer = { x: 0, y: 0, inside: false, touch: false }
+  private readonly dock = new THREE.Vector3(0, 44, 36)
+  private releaseTimer = 0
+  private holdLeft = 0
+  private exposeFull = false
+  private placed = false
+  private region: Anchor | null = null
+  private regionAge = 0
+  private readonly v = new THREE.Vector3()
+
+  /** Test hook: pin the stride phase and/or the plate. */
+  debug: { phase?: number; plate?: { x: number; y: number; width?: number; height?: number } } = {}
+
+  constructor(opts: HeroOptions) {
+    this.opts = opts
+    // the engine owns its canvas (and so its GL context) outright; nothing outlives dispose()
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' })
+    opts.stage.append(this.canvas)
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
+    this.renderer.toneMapping = THREE.NeutralToneMapping
+    this.renderer.toneMappingExposure = 1.0
+
+    this.world = new World(this.scene, GROUND_Y)
+    this.skeleton = new Skeleton(this.radiograph.bone)
+    this.radiograph.scene.add(this.skeleton.root)
+    this.scene.add(this.dust.points)
+
+    new GLTFLoader().load(`${import.meta.env.BASE_URL}models/Horse.glb`, gltf => {
+      if (this.disposed) return
+      const source = gltf.scene.children[0] as THREE.Mesh
+      const horse = new THREE.Mesh(source.geometry, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.7, metalness: 0 }))
+      horse.castShadow = true
+      horse.frustumCulled = false
+      this.scene.add(horse)
+      // the same skin, seen by the plate as soft tissue; it shares the visible horse's morph weights
+      const tissue = new THREE.Mesh(source.geometry, this.radiograph.tissue)
+      tissue.morphTargetInfluences = horse.morphTargetInfluences
+      tissue.frustumCulled = false
+      this.radiograph.scene.add(tissue)
+      this.horse = horse
+      opts.onReady?.()
+    })
+
+    const { signal } = this.abort
+    const el = opts.container
+    el.addEventListener('pointermove', this.onPointer, { signal })
+    el.addEventListener('pointerdown', this.onPointer, { signal })
+    el.addEventListener('pointerup', this.onPointerEnd, { signal })
+    el.addEventListener('pointerleave', this.onPointerEnd, { signal })
+    el.addEventListener('pointercancel', this.onPointerEnd, { signal })
+    el.addEventListener('click', this.onClick, { signal })
+    document.addEventListener('visibilitychange', () => this.schedule(), { signal })
+
+    this.resizeObserver = new ResizeObserver(() => this.resize())
+    this.resizeObserver.observe(el)
+    this.visibility = new IntersectionObserver(([entry]) => { this.onScreen = entry.isIntersecting; this.schedule() })
+    this.visibility.observe(el)
+    this.resize()
+    this.schedule()
+  }
+
+  // ── input ───────────────────────────────────────────────────────
+
+  private isPlateArea(e: Event) {
+    return !(e.target instanceof Element && e.target.closest('[data-plate-ignore]'))
+  }
+
+  private readonly onPointer = (e: PointerEvent) => {
+    const rect = this.opts.container.getBoundingClientRect()
+    const p = this.pointer
+    p.touch = e.pointerType !== 'mouse'
+    p.x = e.clientX - rect.left
+    p.y = e.clientY - rect.top
+    if (p.touch && e.type === 'pointermove' && e.pressure === 0) return
+    p.inside = this.isPlateArea(e)
+    window.clearTimeout(this.releaseTimer)
+    this.opts.container.classList.toggle('is-carrying', p.inside)
+  }
+
+  private readonly onPointerEnd = (e: PointerEvent) => {
+    const release = () => { this.pointer.inside = false; this.opts.container.classList.remove('is-carrying') }
+    window.clearTimeout(this.releaseTimer)
+    if (e.pointerType === 'mouse') {
+      if (e.type !== 'pointerup') release()
+    } else if (e.type !== 'pointerleave') {
+      // a finger lifts all the time; let the plate linger where it was left
+      this.releaseTimer = window.setTimeout(release, 2600)
+    }
+  }
+
+  private readonly onClick = (e: MouseEvent) => {
+    if (!this.isPlateArea(e) || this.holdLeft > 0) return
+    this.holdLeft = HOLD_TIME
+    this.exposeFull = true
+    this.plate.flash = 1
+  }
+
+  // ── layout ──────────────────────────────────────────────────────
+
+  private resize() {
+    const el = this.opts.container
+    const w = Math.max(1, el.clientWidth), h = Math.max(1, el.clientHeight)
+    this.width = w
+    this.height = h
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    this.renderer.setSize(w, h, false)
+    this.radiograph.setSize(w, h, this.renderer.getPixelRatio())
+
+    // Frame the horse: half the width on a wide banner, nearly all of it on a phone.
+    const aspect = w / h
+    const wide = THREE.MathUtils.smoothstep(aspect, 0.75, 1.6)
+    const tan = Math.tan((FOV * Math.PI) / 360)
+    const span = THREE.MathUtils.lerp(0.98, 0.5, wide)
+    const distance = Math.max(340 / (span * 2 * tan * aspect), 215 / (0.56 * 2 * tan))
+    const yaw = 0.2
+    const target = new THREE.Vector3(0, 84, -18)
+    this.camera.aspect = aspect
+    this.camera.position.set(target.x + Math.cos(yaw) * distance, 58, target.z + Math.sin(yaw) * distance)
+    this.camera.lookAt(target)
+    // slide the picture rather than turn the camera: text sits left (or above, on a phone)
+    const shiftX = THREE.MathUtils.lerp(0, 0.17, wide) * w
+    const shiftY = THREE.MathUtils.lerp(0.15, 0.04, wide) * h
+    this.camera.setViewOffset(w, h, -shiftX, -shiftY, w, h)
+    this.camera.updateProjectionMatrix()
+    this.camera.updateMatrixWorld()
+    this.radiograph.reference.value = -this.v.set(0, 90, -20).applyMatrix4(this.camera.matrixWorldInverse).z
+    this.dust.setScale((h * this.renderer.getPixelRatio()) / (2 * tan))
+
+    const pw = THREE.MathUtils.clamp(w * 0.23, 190, 340)
+    this.plate.width = Math.round(Math.min(pw, w * 0.56))
+    this.plate.height = Math.round(this.plate.width * 0.8)
+    if (!this.raf) this.frame(performance.now())
+  }
+
+  private toScreen(world: THREE.Vector3, out: THREE.Vector3) {
+    out.copy(world).project(this.camera)
+    out.x = (out.x + 1) * 0.5 * this.width
+    out.y = (1 - out.y) * 0.5 * this.height
+    return out
+  }
+
+  // ── loop ────────────────────────────────────────────────────────
+
+  private schedule() {
+    const run = this.onScreen && document.visibilityState === 'visible' && !this.disposed
+    if (run && !this.raf) { this.last = 0; this.raf = requestAnimationFrame(this.tick) }
+    if (!run && this.raf) { cancelAnimationFrame(this.raf); this.raf = 0 }
+  }
+
+  private readonly tick = (now: number) => {
+    this.raf = requestAnimationFrame(this.tick)
+    this.frame(now)
+  }
+
+  private frame(now: number) {
+    const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 0
+    this.last = now
+    const still = this.reducedMotion.matches
+
+    // gait
+    if (!still) this.phase = (this.phase + dt / STRIDE_TIME) % 1
+    if (this.debug.phase !== undefined) this.phase = this.debug.phase
+    const f = this.phase * FRAME_COUNT
+    const key = Math.floor(f) % FRAME_COUNT, alpha = f - Math.floor(f)
+    const influences = this.horse?.morphTargetInfluences
+    if (influences) {
+      influences.fill(0)
+      influences[key] = 1 - alpha
+      influences[(key + 1) % FRAME_COUNT] += alpha
+    }
+    this.skeleton.update(key, alpha)
+    if (!still) {
+      this.world.advance((dt / STRIDE_TIME) * STRIDE_LENGTH)
+      this.dust.update(dt, this.skeleton.soles, GROUND_Y, STRIDE_LENGTH / STRIDE_TIME)
+    }
+
+    this.movePlate(dt, still)
+    this.renderer.render(this.scene, this.camera)
+    if (this.horse) {
+      const p = this.plate
+      const mode = this.exposeFull ? 'full' : this.holdLeft > 0 ? 'hold' : 'window'
+      this.exposeFull = false
+      this.radiograph.render(
+        this.renderer, this.camera,
+        { x: p.x, y: p.y, halfW: p.width / 2, halfH: p.height / 2, radius: 7, rotation: p.rotation, opacity: p.opacity, flash: p.flash * p.flash * 0.6 },
+        now / 1000, mode,
+      )
+    }
+  }
+
+  private movePlate(dt: number, still: boolean) {
+    const p = this.plate, ptr = this.pointer
+    const carried = ptr.inside
+    // rest in the dock, over the forelimbs, until someone picks the plate up
+    const dock = this.toScreen(this.dock, this.v)
+    let tx = dock.x, ty = dock.y
+    if (carried) {
+      tx = ptr.x
+      ty = ptr.touch ? ptr.y - p.height * 0.62 : ptr.y // keep it clear of the fingertip
+    }
+    if (this.debug.plate) {
+      tx = this.debug.plate.x; ty = this.debug.plate.y
+      if (this.debug.plate.width) { p.width = this.debug.plate.width; p.height = this.debug.plate.height ?? p.width * 0.8 }
+    }
+    if (!this.placed || this.debug.plate) { p.x = tx; p.y = ty; p.vx = p.vy = 0; this.placed = true }
+
+    // a little weight: the plate trails the hand and banks into its turns
+    const k = 1 - Math.exp(-dt * (carried ? 22 : 5.5))
+    const nx = p.x + (tx - p.x) * k, ny = p.y + (ty - p.y) * k
+    if (dt > 0) {
+      const s = 1 - Math.exp(-dt * 12)
+      p.vx += ((nx - p.x) / dt - p.vx) * s
+      p.vy += ((ny - p.y) / dt - p.vy) * s
+    }
+    p.x = nx; p.y = ny
+    const bank = still || this.debug.plate ? 0 : THREE.MathUtils.clamp(p.vx * 0.00011, -0.16, 0.16) + (carried ? 0 : -0.035)
+    p.rotation += (bank - p.rotation) * (1 - Math.exp(-dt * 9))
+    if (this.debug.plate) p.rotation = 0
+    p.opacity = this.horse ? Math.min(1, p.opacity + dt * 2.5) : 0
+    p.flash = Math.max(0, p.flash - dt * 3.2)
+    this.holdLeft = Math.max(0, this.holdLeft - dt)
+
+    this.readRegion(dt)
+    this.opts.onPlate({
+      x: p.x, y: p.y, width: p.width, height: p.height, rotation: p.rotation, carried,
+      hold: this.holdLeft / HOLD_TIME,
+      label: this.region?.label ?? '',
+      detail: this.region?.detail ?? '',
+    })
+  }
+
+  /** Name whatever the plate is centred on, with enough stickiness that crossing limbs do not flicker. */
+  private readRegion(dt: number) {
+    if (this.holdLeft > 0) return
+    this.regionAge += dt
+    if (this.regionAge < 0.12) return
+    const p = this.plate
+    let best: Anchor | null = null, bestD = Infinity, currentD = Infinity
+    for (const a of this.skeleton.anchors) {
+      const s = this.toScreen(a.position, this.v)
+      const dx = (s.x - p.x) / (p.width * 0.5), dy = (s.y - p.y) / (p.height * 0.5)
+      if (Math.abs(dx) > 0.92 || Math.abs(dy) > 0.92) continue
+      const d = dx * dx + dy * dy
+      if (a === this.region) currentD = d
+      if (d < bestD) { bestD = d; best = a }
+    }
+    if (best !== this.region && !(currentD < bestD * 2.2 + 0.05)) {
+      this.region = best
+      this.regionAge = 0
+    }
+  }
+
+  dispose() {
+    this.disposed = true
+    cancelAnimationFrame(this.raf)
+    window.clearTimeout(this.releaseTimer)
+    this.abort.abort()
+    this.resizeObserver.disconnect()
+    this.visibility.disconnect()
+    this.world.dispose()
+    this.skeleton.dispose()
+    this.radiograph.dispose()
+    this.dust.dispose()
+    if (this.horse) { this.horse.geometry.dispose(); (this.horse.material as THREE.Material).dispose() }
+    this.renderer.dispose()
+    this.renderer.forceContextLoss()
+    this.canvas.remove()
+  }
+}

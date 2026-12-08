@@ -1,0 +1,241 @@
+// Everything around the horse: a low morning sun, a sand gallop sliding past,
+// a rail and a far treeline for parallax. The horse itself never travels —
+// the world does.
+import * as THREE from 'three'
+
+export const PALETTE = {
+  zenith: new THREE.Color('#5f9bcb'),
+  haze: new THREE.Color('#c9dde8'),
+  horizon: new THREE.Color('#f8e7d2'),
+  sand: new THREE.Color('#dccdb1'),
+  sun: new THREE.Color('#fff0d8'),
+}
+
+/** Direction the light travels *from* (towards the sun). */
+export const SUN_DIRECTION = new THREE.Vector3(0.55, 0.62, 0.56).normalize()
+
+const GROUND_TILE = 640
+const POSTS = 44
+const POST_GAP = 300
+const TREELINE_LENGTH = 26000
+const TREELINE_REPEAT = 5
+
+function mulberry(seed: number) {
+  return () => {
+    seed |= 0; seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** Tileable sand: soft tonal drifts, grit, and the scuffs and hoofprints of earlier gallops. */
+function sandTexture(): THREE.CanvasTexture {
+  const size = 1024
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')!
+  const rand = mulberry(7)
+
+  // periodic value noise
+  const lattice = (n: number) => { const g = new Float32Array(n * n); for (let i = 0; i < g.length; i++) g[i] = rand(); return g }
+  const octaves = [8, 16, 64, 256].map(n => ({ n, g: lattice(n) }))
+  const noise = (o: { n: number; g: Float32Array }, u: number, v: number) => {
+    const x = u * o.n, y = v * o.n, x0 = Math.floor(x), y0 = Math.floor(y)
+    const fx = x - x0, fy = y - y0, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy)
+    const at = (i: number, j: number) => o.g[(((j % o.n) + o.n) % o.n) * o.n + (((i % o.n) + o.n) % o.n)]
+    return (at(x0, y0) * (1 - sx) + at(x0 + 1, y0) * sx) * (1 - sy) + (at(x0, y0 + 1) * (1 - sx) + at(x0 + 1, y0 + 1) * sx) * sy
+  }
+  const img = ctx.createImageData(size, size)
+  const base = PALETTE.sand.clone().convertLinearToSRGB()
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size, v = y / size
+      const drift = noise(octaves[0], u, v) * 0.5 + noise(octaves[1], u, v) * 0.3 + noise(octaves[2], u, v) * 0.2
+      const grit = noise(octaves[3], u, v) + (rand() - 0.5) * 0.35
+      const k = 0.86 + drift * 0.18 + (grit - 0.5) * 0.11
+      const i = (y * size + x) * 4
+      img.data[i] = Math.min(255, base.r * 255 * k * 1.01)
+      img.data[i + 1] = Math.min(255, base.g * 255 * k)
+      img.data[i + 2] = Math.min(255, base.b * 255 * k * 0.97)
+      img.data[i + 3] = 255
+    }
+  }
+  ctx.putImageData(img, 0, 0)
+
+  // hoofprints and scuffs, drawn wrapped so the tile stays seamless
+  const stamp = (draw: (x: number, y: number) => void, x: number, y: number) => {
+    for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) draw(x + dx, y + dy)
+  }
+  for (let i = 0; i < 150; i++) {
+    const x = rand() * size, y = rand() * size, r = 5 + rand() * 6, a = rand() * 0.5 - 0.25
+    stamp((px, py) => {
+      ctx.save(); ctx.translate(px, py); ctx.rotate(a)
+      ctx.fillStyle = 'rgba(92, 70, 44, 0.22)'
+      ctx.beginPath(); ctx.ellipse(0, 0, r, r * 1.15, 0, 0, Math.PI * 2); ctx.fill()
+      ctx.fillStyle = 'rgba(255, 244, 222, 0.20)'
+      ctx.beginPath(); ctx.ellipse(r * 0.25, -r * 0.5, r * 0.9, r * 0.5, 0, 0, Math.PI * 2); ctx.fill()
+      ctx.restore()
+    }, x, y)
+  }
+  for (let i = 0; i < 2600; i++) {
+    const x = rand() * size, y = rand() * size, r = 0.6 + rand() * 1.6
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(80, 60, 38, 0.28)' : 'rgba(255, 248, 232, 0.30)'
+    stamp((px, py) => { ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill() }, x, y)
+  }
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.anisotropy = 8
+  return tex
+}
+
+/** A soft band of woodland on the horizon, drawn once and scrolled slowly. */
+function treelineTexture(): THREE.CanvasTexture {
+  const w = 2048, h = 128
+  const canvas = document.createElement('canvas')
+  canvas.width = w; canvas.height = h
+  const ctx = canvas.getContext('2d')!
+  const rand = mulberry(23)
+  const layer = (color: string, baseline: number, amp: number, spikes: number) => {
+    const phases = [rand() * 6.28, rand() * 6.28, rand() * 6.28]
+    ctx.fillStyle = color
+    ctx.beginPath(); ctx.moveTo(0, h)
+    for (let x = 0; x <= w; x += 2) {
+      const u = (x / w) * Math.PI * 2
+      const y = baseline - amp * (0.5 * Math.sin(u * 3 + phases[0]) + 0.3 * Math.sin(u * 7 + phases[1]) + 0.2 * Math.sin(u * 17 + phases[2])) - Math.abs(Math.sin(u * spikes + phases[1])) * amp * 0.5
+      ctx.lineTo(x, y)
+    }
+    ctx.lineTo(w, h); ctx.closePath(); ctx.fill()
+  }
+  layer('rgba(160, 182, 190, 0.5)', 62, 20, 23)
+  layer('rgba(128, 154, 158, 0.7)', 84, 16, 41)
+  layer('rgba(104, 130, 128, 0.85)', 102, 11, 67)
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = THREE.RepeatWrapping
+  return tex
+}
+
+export class World {
+  readonly group = new THREE.Group()
+  readonly sun: THREE.DirectionalLight
+
+  private readonly sand: THREE.CanvasTexture
+  private readonly trees: THREE.CanvasTexture
+  private readonly posts: THREE.InstancedMesh
+  private readonly disposables: { dispose(): void }[] = []
+  private travelled = 0
+  private readonly m = new THREE.Matrix4()
+
+  constructor(scene: THREE.Scene, groundY: number) {
+    scene.fog = new THREE.Fog(PALETTE.horizon, 1100, 5200)
+
+    // sky
+    const sky = new THREE.Mesh(
+      new THREE.SphereGeometry(9000, 32, 16),
+      new THREE.ShaderMaterial({
+        uniforms: { uZenith: { value: PALETTE.zenith }, uHaze: { value: PALETTE.haze }, uHorizon: { value: PALETTE.horizon }, uSun: { value: SUN_DIRECTION }, uSunColor: { value: PALETTE.sun } },
+        vertexShader: /* glsl */ `varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uZenith, uHaze, uHorizon, uSun, uSunColor;
+          varying vec3 vDir;
+          void main() {
+            vec3 d = normalize(vDir);
+            // the banner only ever sees the lowest slice of sky, so the whole gradient is spent there
+            float h = clamp(d.y / 0.36, 0.0, 1.0);
+            vec3 col = mix(uHorizon, uHaze, smoothstep(0.0, 0.30, h));
+            col = mix(col, uZenith, smoothstep(0.18, 1.0, h));
+            float glow = pow(max(dot(d, uSun), 0.0), 6.0);
+            col += uSunColor * glow * 0.18;
+            gl_FragColor = vec4(col, 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`,
+        side: THREE.BackSide, depthWrite: false, fog: false,
+      }),
+    )
+    sky.renderOrder = -10
+    sky.frustumCulled = false
+    this.group.add(sky)
+    this.disposables.push(sky.geometry, sky.material)
+
+    // light
+    const hemi = new THREE.HemisphereLight('#dcecf7', '#b79e7a', 1.7)
+    this.sun = new THREE.DirectionalLight(PALETTE.sun, 3.1)
+    this.sun.position.copy(SUN_DIRECTION).multiplyScalar(900).add(new THREE.Vector3(0, 80, 0))
+    this.sun.target.position.set(0, 80, 0)
+    this.sun.castShadow = true
+    this.sun.shadow.mapSize.set(2048, 2048)
+    const cam = this.sun.shadow.camera
+    cam.left = -330; cam.right = 330; cam.top = 300; cam.bottom = -300; cam.near = 300; cam.far = 1600
+    this.sun.shadow.bias = -0.0006
+    this.sun.shadow.normalBias = 0.6
+    this.sun.shadow.radius = 5
+    this.group.add(hemi, this.sun, this.sun.target)
+
+    // ground
+    this.sand = sandTexture()
+    const extent = 16000
+    this.sand.repeat.set(extent / GROUND_TILE, extent / GROUND_TILE)
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(extent, extent),
+      new THREE.MeshStandardMaterial({ map: this.sand, roughness: 1, metalness: 0 }),
+    )
+    ground.rotation.x = -Math.PI / 2
+    ground.position.y = groundY
+    ground.receiveShadow = true
+    this.group.add(ground)
+    this.disposables.push(ground.geometry, ground.material, this.sand)
+
+    // rail on the far side of the gallop
+    const white = new THREE.MeshStandardMaterial({ color: '#f6f1e7', roughness: 0.8 })
+    const railX = -1150
+    const postGeo = new THREE.BoxGeometry(5, 104, 5)
+    this.posts = new THREE.InstancedMesh(postGeo, white, POSTS)
+    this.posts.frustumCulled = false
+    this.posts.position.set(railX, groundY + 52, 0)
+    const railGeo = new THREE.BoxGeometry(4, 7, POSTS * POST_GAP)
+    for (const y of [98, 58]) {
+      const rail = new THREE.Mesh(railGeo, white)
+      rail.position.set(railX + 5, groundY + y, 0)
+      this.group.add(rail)
+    }
+    this.group.add(this.posts)
+    this.disposables.push(postGeo, railGeo, white)
+
+    // treeline
+    this.trees = treelineTexture()
+    this.trees.repeat.set(TREELINE_REPEAT, 1)
+    const treeMat = new THREE.MeshBasicMaterial({ map: this.trees, transparent: true, fog: false, depthWrite: false, opacity: 0.55 })
+    const treeGeo = new THREE.PlaneGeometry(TREELINE_LENGTH, 300)
+    const treeline = new THREE.Mesh(treeGeo, treeMat)
+    treeline.rotation.y = Math.PI / 2
+    treeline.position.set(-6200, groundY + 150, 0)
+    treeline.renderOrder = -5
+    this.group.add(treeline)
+    this.disposables.push(treeGeo, treeMat, this.trees)
+
+    scene.add(this.group)
+    this.advance(0)
+  }
+
+  /** Slide the world backwards by `distance` (model units) under the horse. */
+  advance(distance: number) {
+    this.travelled += distance
+    this.sand.offset.y = -((this.travelled / GROUND_TILE) % 1)
+    this.trees.offset.x = -((this.travelled / (TREELINE_LENGTH / TREELINE_REPEAT)) % 1)
+    const span = POSTS * POST_GAP
+    for (let i = 0; i < POSTS; i++) {
+      const z = ((((i * POST_GAP - this.travelled) % span) + span) % span) - span / 2
+      this.posts.setMatrixAt(i, this.m.makeTranslation(0, 0, z))
+    }
+    this.posts.instanceMatrix.needsUpdate = true
+  }
+
+  dispose() {
+    for (const d of this.disposables) d.dispose()
+    this.group.removeFromParent()
+  }
+}

@@ -16,22 +16,30 @@ npm run lint
 
 ## How the hero works
 
-**The horse** is `public/models/Horse.glb` from the three.js examples: 15 morph-target
-keyframes, no rig. It gallops on the spot while the sand, the rail and the treeline slide
-past at the speed its hooves imply (`src/hero/world.ts`, `src/hero/dust.ts`).
+**The horse** starts as `public/models/Horse.glb` from the three.js examples: a faceted
+494-vertex mesh with 15 morph-target keyframes and no rig. `src/hero/horse.ts` welds it
+and refines it with interpolating Loop subdivision (one sparse operator applied to every
+keyframe, so the smooth horse gallops exactly as the original did, at the same volume),
+paints a bay coat with black points and horn-coloured hooves, and shades it as short hair
+under image-based light baked from the scene's own sky. `src/hero/mane.ts` adds the mane
+the model never had, fitted to the neck by ray casting; the eyes ride the skull. Keyframes
+are blended with a Catmull–Rom cubic rather than linearly, which removes the stutter of a
+15-pose cycle. The horse gallops on the spot while the sand, the rail and the treeline
+slide past at the speed its hooves imply (`src/hero/world.ts`, `src/hero/dust.ts`).
 
 **The skeleton** cannot come from the model, so it is recovered from the skin
 (`tools/landmarks/`): limb joints are the centroids of the edge rings that encircle each
 limb, trunk points are anatomical positions carried along by a rigid fit of the nearby
 skin. `npm run landmarks` writes those per-keyframe positions to
-`src/hero/landmarks.json`. At runtime `src/hero/skeleton.ts` interpolates them exactly as
-the morph targets do and re-seats ~90 procedurally modelled bones (`src/hero/bones.ts`)
+`src/hero/landmarks.json` (and the coat masks to `src/hero/coat.json`). At runtime
+`src/hero/skeleton.ts` blends them exactly as the skin is blended and re-seats ~90 procedurally modelled bones (`src/hero/bones.ts`)
 every frame — shoulder, stifle and the whole vertebral column are solved, not keyframed.
 
 **The radiograph** (`src/hero/xray.ts`) is physically motivated. Skin and bones are drawn
 into a half-float target with additive blending, back faces adding their depth and front
 faces subtracting it, so each pixel holds the *thickness* of tissue and of bone along its
-line of sight. The plate develops that with Beer–Lambert attenuation. Marrow cavities,
+line of sight. The plate develops that with Beer–Lambert attenuation into the neutral
+greys of a clinical radiograph. Marrow cavities,
 sinuses and the obturator foramen are real geometry, which is why long bones show a
 cortex and the skull reads as a shell.
 
@@ -50,8 +58,9 @@ Behaviour worth knowing:
 
 ## Checks
 
-Both need a running dev server on port 5199 (`npm run dev -- --port 5199`) and
-Playwright's Chromium (`npx playwright install chromium`).
+Both need a running dev server and Playwright's Chromium (`npx playwright install
+chromium`). They look on port 5199 (`npm run dev -- --port 5199`); set `URL=` to point
+them elsewhere.
 
 ```sh
 npm run check:hero    # plate docks, follows, holds an exposure, returns; no console noise
@@ -71,5 +80,5 @@ stride (`phase: 0..1`) or the plate (`plate: { x, y, width, height }`).
   business site. Any closed mesh with the same vertex order works; a different mesh needs
   new ring definitions in `tools/landmarks/rings.mjs`.
 - The skeleton is anatomically organised (C7 T18 L6 S5, carpal and tarsal rows,
-  sesamoids, navicular…) but proportioned to fit a stylised low-poly horse. It is an
-  illustration, not a reference radiograph.
+  sesamoids, navicular…) but its bones are modelled procedurally and proportioned to fit
+  this horse. It is an illustration, not a reference radiograph.

@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "landmarks": "node tools/landmarks/build.mjs",
+    "landmarks": "node tools/landmarks/build.mjs && node tools/landmarks/coat.mjs",
     "check:bones": "node tools/check-inside.mjs",
     "check:hero": "node tools/smoke.mjs"
   },

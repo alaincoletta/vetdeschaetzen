@@ -91,27 +91,38 @@ function sandTexture(): THREE.CanvasTexture {
   return tex
 }
 
-/** A soft band of woodland on the horizon, drawn once and scrolled slowly. */
+/** A band of woodland on the horizon: overlapping crowns in three receding, hazier layers. */
 function treelineTexture(): THREE.CanvasTexture {
   const w = 2048, h = 128
   const canvas = document.createElement('canvas')
   canvas.width = w; canvas.height = h
   const ctx = canvas.getContext('2d')!
   const rand = mulberry(23)
-  const layer = (color: string, baseline: number, amp: number, spikes: number) => {
-    const phases = [rand() * 6.28, rand() * 6.28, rand() * 6.28]
-    ctx.fillStyle = color
-    ctx.beginPath(); ctx.moveTo(0, h)
-    for (let x = 0; x <= w; x += 2) {
-      const u = (x / w) * Math.PI * 2
-      const y = baseline - amp * (0.5 * Math.sin(u * 3 + phases[0]) + 0.3 * Math.sin(u * 7 + phases[1]) + 0.2 * Math.sin(u * 17 + phases[2])) - Math.abs(Math.sin(u * spikes + phases[1])) * amp * 0.5
-      ctx.lineTo(x, y)
+  const layer = (top: string, bottom: string, baseline: number, height: number, crowns: number) => {
+    const fill = ctx.createLinearGradient(0, baseline - height, 0, h)
+    fill.addColorStop(0, top); fill.addColorStop(1, bottom)
+    ctx.fillStyle = fill
+    ctx.fillRect(0, baseline, w, h - baseline)
+    // a slow swell so the wood is not one level hedge, then individual crowns of uneven size
+    const phase = rand() * 6.28, phase2 = rand() * 6.28
+    for (let i = 0; i < crowns; i++) {
+      const x = rand() * w, u = (x / w) * Math.PI * 2
+      const swell = 0.55 + 0.25 * Math.sin(u * 2 + phase) + 0.2 * Math.sin(u * 5 + phase2)
+      const r = (0.18 + 0.3 * rand() * rand()) * height
+      const y = baseline - (rand() ** 0.7) * height * swell
+      for (const dx of [-w, 0, w]) {
+        ctx.beginPath(); ctx.ellipse(x + dx, y, r * (1 + 0.5 * rand()), r, 0, 0, Math.PI * 2); ctx.fill()
+        ctx.fillRect(x + dx - r, y, r * 2, baseline - y)
+      }
     }
-    ctx.lineTo(w, h); ctx.closePath(); ctx.fill()
   }
-  layer('rgba(160, 182, 190, 0.5)', 62, 20, 23)
-  layer('rgba(128, 154, 158, 0.7)', 84, 16, 41)
-  layer('rgba(104, 130, 128, 0.85)', 102, 11, 67)
+  ctx.filter = 'blur(1.2px)'
+  layer('rgba(176, 194, 200, 0.55)', 'rgba(170, 188, 190, 0.55)', 74, 34, 260)
+  ctx.filter = 'blur(0.8px)'
+  layer('rgba(140, 163, 164, 0.8)', 'rgba(132, 154, 150, 0.8)', 90, 30, 300)
+  ctx.filter = 'blur(0.5px)'
+  layer('rgba(108, 133, 126, 0.92)', 'rgba(98, 121, 110, 0.92)', 106, 24, 340)
+  ctx.filter = 'none'
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.wrapS = THREE.RepeatWrapping
@@ -121,6 +132,8 @@ function treelineTexture(): THREE.CanvasTexture {
 export class World {
   readonly group = new THREE.Group()
   readonly sun: THREE.DirectionalLight
+  private readonly sky: THREE.Mesh
+  private environment?: THREE.WebGLRenderTarget
 
   private readonly sand: THREE.CanvasTexture
   private readonly trees: THREE.CanvasTexture
@@ -157,13 +170,15 @@ export class World {
       }),
     )
     sky.renderOrder = -10
+    this.sky = sky
     sky.frustumCulled = false
     this.group.add(sky)
     this.disposables.push(sky.geometry, sky.material)
 
     // light
-    const hemi = new THREE.HemisphereLight('#dcecf7', '#b79e7a', 1.7)
-    this.sun = new THREE.DirectionalLight(PALETTE.sun, 3.1)
+    // the sky itself lights the scene (see `bake`); the hemisphere only lifts the deepest shadows
+    const hemi = new THREE.HemisphereLight('#dcecf7', '#b79e7a', 0.35)
+    this.sun = new THREE.DirectionalLight(PALETTE.sun, 3.6)
     this.sun.position.copy(SUN_DIRECTION).multiplyScalar(900).add(new THREE.Vector3(0, 80, 0))
     this.sun.target.position.set(0, 80, 0)
     this.sun.castShadow = true
@@ -181,7 +196,8 @@ export class World {
     this.sand.repeat.set(extent / GROUND_TILE, extent / GROUND_TILE)
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(extent, extent),
-      new THREE.MeshStandardMaterial({ map: this.sand, roughness: 1, metalness: 0 }),
+      // with only a faint hemisphere light in the scene, the sand supplies its own skylight
+      new THREE.MeshStandardMaterial({ map: this.sand, roughness: 1, metalness: 0, emissive: '#ffffff', emissiveMap: this.sand, emissiveIntensity: 0.42 }),
     )
     ground.rotation.x = -Math.PI / 2
     ground.position.y = groundY
@@ -190,7 +206,7 @@ export class World {
     this.disposables.push(ground.geometry, ground.material, this.sand)
 
     // rail on the far side of the gallop
-    const white = new THREE.MeshStandardMaterial({ color: '#f6f1e7', roughness: 0.8 })
+    const white = new THREE.MeshStandardMaterial({ color: '#f6f1e7', roughness: 0.8, emissive: '#f6f1e7', emissiveIntensity: 0.4 })
     const railX = -1150
     const postGeo = new THREE.BoxGeometry(5, 104, 5)
     this.posts = new THREE.InstancedMesh(postGeo, white, POSTS)
@@ -221,6 +237,26 @@ export class World {
     this.advance(0)
   }
 
+  /**
+   * Image-based lighting from this very sky and sand, for the horse alone: it picks up the
+   * cool light from above and the warm bounce from the ground, as it would outdoors.
+   * (The sand keeps its simpler lighting: applied to a flat plane, the probe only greys it.)
+   */
+  bake(renderer: THREE.WebGLRenderer): THREE.Texture {
+    const probe = new THREE.Scene()
+    const sky = new THREE.Mesh(this.sky.geometry, this.sky.material)
+    const sand = new THREE.Mesh(new THREE.CircleGeometry(8000, 24), new THREE.MeshBasicMaterial({ color: PALETTE.sand.clone().multiplyScalar(0.9) }))
+    sand.rotation.x = -Math.PI / 2
+    sand.position.y = -90
+    probe.add(sky, sand)
+    const pmrem = new THREE.PMREMGenerator(renderer)
+    this.environment = pmrem.fromScene(probe, 0, 10, 20000)
+    pmrem.dispose()
+    sand.geometry.dispose()
+    sand.material.dispose()
+    return this.environment.texture
+  }
+
   /** Slide the world backwards by `distance` (model units) under the horse. */
   advance(distance: number) {
     this.travelled += distance
@@ -236,6 +272,7 @@ export class World {
 
   dispose() {
     for (const d of this.disposables) d.dispose()
+    this.environment?.dispose()
     this.group.removeFromParent()
   }
 }

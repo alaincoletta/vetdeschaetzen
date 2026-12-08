@@ -29,7 +29,7 @@ export const shortPastern = (L: number): Geo =>
   longBone({ L, distal: [2.3, 1.65], shaft: [2.0, 1.45], proximal: [2.35, 1.75], cavity: 0, endLen: 0.3 })
 
 export const longPastern = (L: number): Geo =>
-  longBone({ L, distal: [2.1, 1.6], shaft: [1.7, 1.4], proximal: [2.45, 1.85], cavity: 0.42, endLen: 0.26 })
+  longBone({ L, distal: [2.05, 1.5], shaft: [1.65, 1.3], proximal: [2.35, 1.7], cavity: 0.42, endLen: 0.26 })
 
 /** Cannon bone with its two splint bones and the paired proximal sesamoids behind the fetlock. */
 export function cannon(L: number, hind: boolean): Geo {
@@ -51,13 +51,13 @@ export function cannon(L: number, hind: boolean): Geo {
 /** Two rows of carpal bones plus the accessory carpal; origin at the distal ring, +Y up the limb. */
 export function carpus(l: number): Geo {
   return merge([
-    ellipsoid([-1.7 * l, 2.0, 0.2], [1.3, 1.35, 1.7]),
-    ellipsoid([0.3 * l, 2.0, 0.9], [1.7, 1.4, 1.9]),
-    ellipsoid([2.0 * l, 2.0, -0.6], [1.2, 1.35, 1.6]),
-    ellipsoid([-1.5 * l, 5.2, 0.9], [1.6, 1.6, 1.9]),
-    ellipsoid([0.9 * l, 5.3, 0.7], [1.4, 1.6, 1.8]),
-    ellipsoid([2.2 * l, 5.0, -1.2], [1.1, 1.5, 1.4]),
-    ellipsoid([2.0 * l, 5.5, -3.0], [0.7, 1.8, 1.35]),
+    ellipsoid([-1.6 * l, 2.0, 0.1], [1.2, 1.35, 1.5]),
+    ellipsoid([0.3 * l, 2.0, 0.6], [1.6, 1.4, 1.7]),
+    ellipsoid([1.9 * l, 2.0, -0.6], [1.1, 1.35, 1.45]),
+    ellipsoid([-1.4 * l, 5.2, 0.6], [1.5, 1.6, 1.7]),
+    ellipsoid([0.9 * l, 5.3, 0.5], [1.3, 1.6, 1.6]),
+    ellipsoid([2.1 * l, 5.0, -1.1], [1.0, 1.5, 1.3]),
+    ellipsoid([1.9 * l, 5.5, -2.7], [0.7, 1.7, 1.2]),
   ])
 }
 
@@ -101,9 +101,9 @@ export function scapula(L: number, l: number): Geo {
 /** Tarsal rows and talus; origin at the distal hock ring, +Y up the limb. */
 export function tarsus(): Geo {
   return merge([
-    slab([[0, -1.7, -1.6, 2.4], [0, -1.7, 2.6, 2.2], [0, -0.3, 2.7, 2.2], [0, -0.3, -1.6, 2.4]]),
-    slab([[0, 0.1, -1.5, 2.4], [0, 0.1, 2.8, 2.2], [0, 1.6, 2.9, 2.2], [0, 1.6, -1.4, 2.4]]),
-    ellipsoid([0, 4.3, 1.3], [2.5, 2.6, 2.7]),
+    slab([[0, -1.7, -1.5, 2.3], [0, -1.7, 2.2, 2.1], [0, -0.3, 2.3, 2.1], [0, -0.3, -1.5, 2.3]]),
+    slab([[0, 0.1, -1.4, 2.3], [0, 0.1, 2.4, 2.1], [0, 1.6, 2.5, 2.1], [0, 1.6, -1.3, 2.3]]),
+    ellipsoid([0, 4.2, 1.0], [2.4, 2.5, 2.4]),
   ])
 }
 

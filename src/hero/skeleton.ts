@@ -79,6 +79,8 @@ export interface Anchor { label: string; detail: string; position: THREE.Vector3
 export class Skeleton {
   readonly root = new THREE.Group()
   readonly anchors: Anchor[] = []
+  /** The head's frame (origin at the poll, +Z rostral, +Y dorsal, +X left), rigid with the skull. */
+  get head(): THREE.Matrix4 { return this.skull.matrix }
   /** Centre of each hoof's bearing surface, for anything that needs to know where the feet land. */
   readonly soles = Array.from({ length: 4 }, () => new THREE.Vector3())
 
@@ -125,7 +127,7 @@ export class Skeleton {
         { label: fore ? `${id} shoulder` : `${id} hip`, detail: fore ? 'Scapulohumeral joint' : 'Coxofemoral joint', position: leg.root },
       )
     }
-    this.update(0, 0)
+    this.update(0)
   }
 
   private add(g: Geo, name: string): THREE.Mesh {
@@ -302,9 +304,9 @@ export class Skeleton {
 
   // ── per-frame ───────────────────────────────────────────────────
 
-  /** Pose the skeleton for keyframe `frame` blended `alpha` of the way to the next. */
-  update(frame: number, alpha: number) {
-    this.lm.sample(frame, alpha)
+  /** Pose the skeleton for a position in the stride (`phase` in 0..1). */
+  update(phase: number) {
+    this.lm.sample(phase)
     this.poseAxial()
     for (const leg of this.legs) this.updateLeg(leg)
   }

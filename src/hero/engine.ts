@@ -2,7 +2,9 @@
 // hand-held detector plate that follows the pointer and shows the skeleton.
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { FRAME_COUNT } from './landmarks'
+import { coatMaterial, refineHorse } from './horse'
+import { buildMane, type Mane } from './mane'
+import { strideBlend } from './landmarks'
 import { Skeleton, type Anchor } from './skeleton'
 import { Radiograph } from './xray'
 import { Dust } from './dust'
@@ -15,6 +17,8 @@ const STRIDE_LENGTH = 395
 const GROUND_Y = -2.5
 const HOLD_TIME = 2.4
 const FOV = 26
+/** Eye position in the head's frame (see Skeleton.head), read off the model's eye sockets. */
+const EYE = [9.5, 0, 20.6] as const
 
 export interface PlateView {
   x: number; y: number; width: number; height: number; rotation: number
@@ -40,11 +44,14 @@ export class HeroEngine {
   private readonly scene = new THREE.Scene()
   private readonly camera = new THREE.PerspectiveCamera(FOV, 1, 50, 20000)
   private readonly world: World
+  private readonly environment: THREE.Texture
   private readonly radiograph = new Radiograph()
   private readonly skeleton: Skeleton
   private readonly dust = new Dust(PALETTE.sand.clone().lerp(new THREE.Color('#fff6e6'), 0.45))
   private readonly canvas = document.createElement('canvas')
   private horse?: THREE.Mesh
+  private mane?: Mane
+  private readonly eyes = new THREE.Group()
   private readonly opts: HeroOptions
   private readonly abort = new AbortController()
   private readonly resizeObserver: ResizeObserver
@@ -86,22 +93,41 @@ export class HeroEngine {
     this.renderer.toneMappingExposure = 1.0
 
     this.world = new World(this.scene, GROUND_Y)
+    this.environment = this.world.bake(this.renderer)
     this.skeleton = new Skeleton(this.radiograph.bone)
     this.radiograph.scene.add(this.skeleton.root)
     this.scene.add(this.dust.points)
 
+    // eyes: dark, wet, and the one place on a horse that takes a sharp highlight
+    const eye = new THREE.Mesh(
+      new THREE.SphereGeometry(1.55, 20, 14),
+      new THREE.MeshPhysicalMaterial({ color: '#0b0706', roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, envMap: this.environment, envMapIntensity: 1.6 }),
+    )
+    for (const side of [1, -1]) {
+      const e = side > 0 ? eye : eye.clone()
+      e.position.set(EYE[0] * side, EYE[1], EYE[2])
+      this.eyes.add(e)
+    }
+    this.eyes.matrixAutoUpdate = false
+
     new GLTFLoader().load(`${import.meta.env.BASE_URL}models/Horse.glb`, gltf => {
       if (this.disposed) return
-      const source = gltf.scene.children[0] as THREE.Mesh
-      const horse = new THREE.Mesh(source.geometry, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.7, metalness: 0 }))
+      const source = (gltf.scene.children[0] as THREE.Mesh).geometry
+      const geometry = refineHorse(source)
+      source.dispose()
+      const horse = new THREE.Mesh(geometry, coatMaterial(this.environment))
       horse.castShadow = true
+      horse.receiveShadow = true
       horse.frustumCulled = false
       this.scene.add(horse)
       // the same skin, seen by the plate as soft tissue; it shares the visible horse's morph weights
-      const tissue = new THREE.Mesh(source.geometry, this.radiograph.tissue)
+      const tissue = new THREE.Mesh(geometry, this.radiograph.tissue)
       tissue.morphTargetInfluences = horse.morphTargetInfluences
       tissue.frustumCulled = false
       this.radiograph.scene.add(tissue)
+      this.mane = buildMane(geometry, this.environment)
+      this.mane.mesh.morphTargetInfluences = horse.morphTargetInfluences
+      this.scene.add(this.mane.mesh, this.eyes)
       this.horse = horse
       opts.onReady?.()
     })
@@ -225,15 +251,16 @@ export class HeroEngine {
     // gait
     if (!still) this.phase = (this.phase + dt / STRIDE_TIME) % 1
     if (this.debug.phase !== undefined) this.phase = this.debug.phase
-    const f = this.phase * FRAME_COUNT
-    const key = Math.floor(f) % FRAME_COUNT, alpha = f - Math.floor(f)
     const influences = this.horse?.morphTargetInfluences
     if (influences) {
+      const { keys, weights } = strideBlend(this.phase)
       influences.fill(0)
-      influences[key] = 1 - alpha
-      influences[(key + 1) % FRAME_COUNT] += alpha
+      for (let j = 0; j < 4; j++) influences[keys[j]] += weights[j]
     }
-    this.skeleton.update(key, alpha)
+    this.skeleton.update(this.phase)
+    this.eyes.matrix.copy(this.skeleton.head)
+    this.eyes.matrixWorldNeedsUpdate = true
+    this.mane?.setPhase(this.phase)
     if (!still) {
       this.world.advance((dt / STRIDE_TIME) * STRIDE_LENGTH)
       this.dust.update(dt, this.skeleton.soles, GROUND_Y, STRIDE_LENGTH / STRIDE_TIME)
@@ -326,6 +353,8 @@ export class HeroEngine {
     this.skeleton.dispose()
     this.radiograph.dispose()
     this.dust.dispose()
+    this.mane?.dispose()
+    this.eyes.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
     if (this.horse) { this.horse.geometry.dispose(); (this.horse.material as THREE.Material).dispose() }
     this.renderer.dispose()
     this.renderer.forceContextLoss()

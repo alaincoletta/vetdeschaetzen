@@ -78,12 +78,13 @@ const developFragment = /* glsl */ `
     float v = exposure(vUv);
     float blur = 0.25 * (exposure(vUv + vec2(uTexel.x, 0.0) * 2.0) + exposure(vUv - vec2(uTexel.x, 0.0) * 2.0)
                        + exposure(vUv + vec2(0.0, uTexel.y) * 2.0) + exposure(vUv - vec2(0.0, uTexel.y) * 2.0));
-    v = clamp(v + (v - blur) * 1.1, 0.0, 1.0);
+    v = clamp(v + (v - blur) * 0.85, 0.0, 1.0);
 
-    vec3 air = vec3(0.016, 0.030, 0.050);
-    vec3 soft = vec3(0.105, 0.250, 0.360);
-    vec3 bone = vec3(0.560, 0.790, 0.900);
-    vec3 dense = vec3(0.960, 0.990, 1.000);
+    // the neutral greys of a clinical radiograph, on the faintly blue base of film
+    vec3 air = vec3(0.012, 0.017, 0.024);
+    vec3 soft = vec3(0.150, 0.180, 0.210);
+    vec3 bone = vec3(0.600, 0.650, 0.690);
+    vec3 dense = vec3(0.965, 0.980, 0.995);
     vec3 col = mix(air, soft, smoothstep(0.0, 0.30, v));
     col = mix(col, bone, smoothstep(0.22, 0.62, v));
     col = mix(col, dense, smoothstep(0.55, 0.97, v));
@@ -93,8 +94,8 @@ const developFragment = /* glsl */ `
     col += (hash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * 0.045;
     col *= 1.0 - 0.34 * dot(n, n) * dot(n, n);
     vec2 g = abs(fract(q / 40.0 + 0.5) - 0.5) * 40.0;
-    col += vec3(0.25, 0.55, 0.70) * (1.0 - smoothstep(0.0, 1.0, min(g.x, g.y))) * 0.045;
-    col += vec3(0.75, 0.92, 1.0) * uFlash;
+    col += vec3(0.45, 0.55, 0.62) * (1.0 - smoothstep(0.0, 1.0, min(g.x, g.y))) * 0.03;
+    col += vec3(0.9, 0.95, 1.0) * uFlash;
 
     gl_FragColor = vec4(col, mask * uOpacity);
   }

@@ -81,5 +81,5 @@ console.log('croup rms', groupFits.croup.map(f => f.rms.toFixed(1)).join(' '));
 const poses = new Float32Array(M.length * NW * 3);
 M.forEach((f, k) => poses.set(f, k * NW * 3));
 fs.writeFileSync(new URL('../../public/models/poses.bin', import.meta.url), Buffer.from(poses.buffer));
-fs.writeFileSync(new URL('../../src/hero/gait.json', import.meta.url), JSON.stringify({ name: gait.name, frames: M.length, vertices: NW, period: gait.period, travel: gait.travel }) + '\n');
+fs.writeFileSync(new URL('../../src/hero/gait.json', import.meta.url), JSON.stringify({ name: gait.name, style: gait.style, frames: M.length, vertices: NW, period: gait.period, travel: Math.round(gait.travel), slim: gait.slim }) + '\n');
 console.log(`gait: ${gait.name}, ${M.length} keyframes`);

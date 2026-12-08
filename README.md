@@ -3,7 +3,7 @@
 Single-page site for an equine orthopaedic veterinarian specialising in pre-purchase
 examinations. Vite + React + TypeScript, with a three.js hero.
 
-The banner is a black horse in piaffe in a dressage arena. Move the pointer over it and
+The banner is a black horse in passage along the side of a dressage arena. Move the pointer over it and
 the cursor becomes a hand-held X-ray plate: wherever the plate overlaps the horse, it
 shows the skeleton underneath, moving with the animal. Click to hold an exposure for a
 moment.
@@ -27,17 +27,22 @@ it as short hair under image-based light baked from the scene's own sky.
 the eyes ride the skull. Keyframes are blended with a Catmull–Rom cubic rather than
 linearly, which removes the stutter of a short cycle.
 
-**The piaffe** is authored in `tools/gait/piaffe.mjs` out of the gallop itself, since a
-gallop already contains every limb position a piaffe needs. The trunk of one keyframe is
-held still; each leg is transplanted from the keyframes where it stands under the body and
-where it is lifted and flexed, carried by the rigid motion of the part of the trunk it
-hangs from; between the two it is interpolated joint by joint so bones keep their length;
-the right legs borrow the left legs' motion, mirrored, because a gallop is not symmetrical.
-Diagonal pairs alternate, the body is levelled on its planted hooves, and the poll, the
-tail and a little spring in the fetlocks are added on top. `npm run landmarks` writes the
-result to `public/models/poses.bin`; `GAIT=gallop npm run landmarks` brings the gallop
-back (the horse then travels, the mane streams and the arena becomes a gallop with a far
-rail: `src/hero/world.ts`, `src/hero/dust.ts`).
+**The passage** (and a piaffe) are authored in `tools/gait/dressage.mjs` out of the gallop
+itself, since a gallop already contains every limb position they need. The trunk of one
+keyframe is held still; each leg is transplanted from the keyframes where it is planted
+under the body and where it is lifted and flexed, carried by the rigid motion of the part
+of the trunk it hangs from; between any two such poses it is interpolated joint by joint
+so bones keep their length; the right legs borrow the left legs' motion, mirrored, because
+a gallop is not symmetrical. Diagonal pairs alternate. In passage each planted hoof travels
+back under the body at exactly the speed the arena slides past, the raised legs are held
+high for a beat before reaching forward, and the body sinks into each landing and springs
+off it into a moment of suspension. The neck carriage, the poll, the tail and a slightly
+longer, slimmer build are added on top.
+
+`npm run landmarks` writes the movement to `public/models/poses.bin`. `GAIT=piaffe` gives
+the same horse on the spot; `GAIT=gallop` brings the original gallop back, with a bay's
+flowing mane and a far rail instead of arena boards (`src/hero/world.ts`,
+`src/hero/dust.ts`).
 
 **The skeleton** cannot come from the model, so it is recovered from the skin
 (`tools/landmarks/`): limb joints are the centroids of the edge rings that encircle each

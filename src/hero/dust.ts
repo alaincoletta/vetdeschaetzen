@@ -61,8 +61,9 @@ export class Dust {
    * @param soles    hoof positions
    * @param groundY  height of the going
    * @param speed    ground speed in units/s (the dust is carried backwards at this pace)
+   * @param puffs    one small puff as each hoof is set down (collected work) instead of a steady spray (galloping)
    */
-  update(dt: number, soles: readonly THREE.Vector3[], groundY: number, speed: number) {
+  update(dt: number, soles: readonly THREE.Vector3[], groundY: number, speed: number, puffs: boolean) {
     const { position: p, velocity: v, state: s } = this
     for (let i = 0; i < COUNT; i++) {
       if (s[i * 3] < 0) continue
@@ -82,17 +83,17 @@ export class Dust {
     soles.forEach((sole, hoof) => {
       const height = sole.y - groundY
       let n: number
-      if (speed > 0) {
-        // travelling: a hoof on the ground keeps throwing sand behind it
+      if (!puffs) {
+        // galloping: a hoof on the ground keeps throwing sand behind it
         n = Math.round(budget * (1 - THREE.MathUtils.smoothstep(height, 3.5, 9)))
       } else {
-        // on the spot: one small puff as each hoof is set down
+        // collected: one small puff as each hoof is set down
         const landed = this.airborne[hoof] && height < 4.5
         if (height > 7) this.airborne[hoof] = true
         if (landed) this.airborne[hoof] = false
         n = landed ? 7 : 0
       }
-      const kick = speed > 0 ? 1 : 0.45
+      const kick = puffs ? 0.45 : 1
       for (let k = 0; k < n; k++) {
         const i = this.next
         this.next = (this.next + 1) % COUNT
@@ -101,7 +102,7 @@ export class Dust {
         p[i * 3 + 2] = sole.z - 2 - Math.random() * 8
         v[i * 3] = (Math.random() - 0.5) * 34 * kick
         v[i * 3 + 1] = (16 + Math.random() * 42) * kick
-        v[i * 3 + 2] = speed > 0 ? -speed * (0.15 + Math.random() * 0.35) : (Math.random() - 0.5) * 22
+        v[i * 3 + 2] = puffs ? -speed + (Math.random() - 0.5) * 22 : -speed * (0.15 + Math.random() * 0.35)
         s[i * 3] = 0
         s[i * 3 + 1] = 16 + Math.random() * 22
         s[i * 3 + 2] = 0.16 + Math.random() * 0.2

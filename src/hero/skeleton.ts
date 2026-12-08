@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import * as B from './bones'
 import { merge, type Geo, type V3 } from './geom'
+import gait from './gait.json'
 import { Landmarks } from './landmarks'
 
 const X = new THREE.Vector3(1, 0, 0)
@@ -186,8 +187,9 @@ export class Skeleton {
         parts.push(B.vertebra({ len, r: 1.9, w: 2.2, arch: 1.3, spine: T_SPINE[t], lean: T_LEAN[t] * DEG + pitch, spineLen: Math.min(len * 0.62, 2.4), wing: 1.0, wingLen: len * 0.4 }))
         const sweep = RIB_SWEEP[t] * DEG - pitch
         const down: V3 = [0, -Math.cos(sweep), -Math.sin(sweep)]
-        const drop = (this.column[n].y - RIB_END_Y[t]) / Math.cos(RIB_SWEEP[t] * DEG)
-        for (const l of [1, -1]) parts.push(B.rib(l, RIB_WIDTH[t], drop, down, RIB_ARC[t] * DEG))
+        // rib ends were measured with the back (T10) at its height in the model's own pose
+        const drop = (this.column[n].y - (this.column[16].y - 125) - RIB_END_Y[t]) / Math.cos(RIB_SWEEP[t] * DEG)
+        for (const l of [1, -1]) parts.push(B.rib(l, RIB_WIDTH[t] * gait.slim, drop, down, RIB_ARC[t] * DEG))
       } else if (n < 31) {
         parts.push(B.vertebra({ len, r: 2.1, w: 2.6, arch: 1.3, spine: 6.6, lean: -6 * DEG + pitch, spineLen: len * 0.66, wing: 8.5, wingLen: len * 0.5, wingDrop: 0.8, facets: 0.9 }))
       } else if (n < 36) {

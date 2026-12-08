@@ -15,8 +15,8 @@ import { PALETTE, World } from './world'
 const STRIDE_TIME = gait.period
 /** Ground covered per stride, measured from the hooves' stance phase (model units ≈ cm). */
 const STRIDE_LENGTH = gait.travel
-/** A horse that stays on the spot is in a dressage arena, groomed for it; one that travels is out on the gallops. */
-const ON_THE_SPOT = gait.travel === 0
+/** A dressage movement happens in an arena, on a horse turned out for it; a gallop, out on the gallops. */
+const DRESSAGE = gait.style === 'dressage'
 const COAT = 'black' as const
 const GROUND_Y = -2.5
 const HOLD_TIME = 2.4
@@ -82,8 +82,8 @@ export class HeroEngine {
   private regionAge = 0
   private readonly v = new THREE.Vector3()
 
-  /** Test hook: pin the stride phase and/or the plate. */
-  debug: { phase?: number; plate?: { x: number; y: number; width?: number; height?: number } } = {}
+  /** Test hook: pin the stride phase and/or the plate; `distance` scales how far back the camera stands. */
+  debug: { phase?: number; distance?: number; plate?: { x: number; y: number; width?: number; height?: number } } = {}
 
   constructor(opts: HeroOptions) {
     this.opts = opts
@@ -96,7 +96,7 @@ export class HeroEngine {
     this.renderer.toneMapping = THREE.NeutralToneMapping
     this.renderer.toneMappingExposure = 1.0
 
-    this.world = new World(this.scene, GROUND_Y, ON_THE_SPOT)
+    this.world = new World(this.scene, GROUND_Y, DRESSAGE)
     this.environment = this.world.bake(this.renderer)
     this.skeleton = new Skeleton(this.radiograph.bone)
     this.radiograph.scene.add(this.skeleton.root)
@@ -133,7 +133,7 @@ export class HeroEngine {
       tissue.morphTargetInfluences = horse.morphTargetInfluences
       tissue.frustumCulled = false
       this.radiograph.scene.add(tissue)
-      this.mane = buildMane(geometry, this.environment, !ON_THE_SPOT, COAT !== 'black')
+      this.mane = buildMane(geometry, this.environment, !DRESSAGE, COAT !== 'black')
       this.mane.mesh.morphTargetInfluences = horse.morphTargetInfluences
       this.scene.add(this.mane.mesh, this.eyes)
       this.horse = horse
@@ -210,11 +210,11 @@ export class HeroEngine {
     const wide = THREE.MathUtils.smoothstep(aspect, 0.75, 1.6)
     const tan = Math.tan((FOV * Math.PI) / 360)
     const span = THREE.MathUtils.lerp(0.98, 0.5, wide)
-    // a horse on the spot is shorter than one at full stretch, and can be framed closer
-    const length = ON_THE_SPOT ? 285 : 340
-    const distance = Math.max(length / (span * 2 * tan * aspect), 215 / (0.56 * 2 * tan))
+    // a collected horse is shorter than one at full stretch, and can be framed closer
+    const length = DRESSAGE ? 300 : 340
+    const distance = Math.max(length / (span * 2 * tan * aspect), 215 / (0.56 * 2 * tan)) * (this.debug.distance ?? 1)
     const yaw = 0.2
-    const target = new THREE.Vector3(0, 84, ON_THE_SPOT ? 6 : -18)
+    const target = new THREE.Vector3(0, 86, DRESSAGE ? 2 : -18)
     this.camera.aspect = aspect
     this.camera.position.set(target.x + Math.cos(yaw) * distance, 58, target.z + Math.sin(yaw) * distance)
     this.camera.lookAt(target)
@@ -273,7 +273,7 @@ export class HeroEngine {
     this.mane?.setPhase(this.phase)
     if (!still) {
       this.world.advance((dt / STRIDE_TIME) * STRIDE_LENGTH)
-      this.dust.update(dt, this.skeleton.soles, GROUND_Y, STRIDE_LENGTH / STRIDE_TIME)
+      this.dust.update(dt, this.skeleton.soles, GROUND_Y, STRIDE_LENGTH / STRIDE_TIME, DRESSAGE)
     }
 
     this.movePlate(dt, still)

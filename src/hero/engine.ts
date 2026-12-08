@@ -2,24 +2,22 @@
 // hand-held detector plate that follows the pointer and shows the skeleton.
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import gait from './gait.json'
 import { coatMaterial, refineHorse } from './horse'
 import { buildMane, type Mane } from './mane'
-import { strideBlend } from './landmarks'
 import { Skeleton, type Anchor } from './skeleton'
 import { Radiograph } from './xray'
 import { Dust } from './dust'
+import { WATER_DEPTH } from './course'
+import { COURSE, DURATION, KEYFRAMES, distance, pose, speed } from './performance'
 import { PALETTE, World } from './world'
 
-/** Seconds per stride of the gait the horse performs (authored in tools/gait). */
-const STRIDE_TIME = gait.period
-/** Ground covered per stride, measured from the hooves' stance phase (model units ≈ cm). */
-const STRIDE_LENGTH = gait.travel
-/** A dressage movement happens in an arena, on a horse turned out for it; a gallop, out on the gallops. */
-const DRESSAGE = gait.style === 'dressage'
 const COAT = 'black' as const
 const GROUND_Y = -2.5
 const HOLD_TIME = 2.4
+/** What stands above the plate's image: bezel, handle and a little air (CSS px). */
+const PLATE_HEADROOM = 44
+/** The back may rise this far (a gallop's own bounce) before the camera starts to follow it. */
+const LIFT_SLACK = 30
 const FOV = 26
 /** Eye position in the head's frame (see Skeleton.head), read off the model's eye sockets. */
 const EYE = [9.5, 0, 20.6] as const
@@ -66,7 +64,15 @@ export class HeroEngine {
   private height = 1
   private raf = 0
   private last = 0
-  private phase = 0.2 // position in the stride, 0..1
+  private time = 0 // seconds into the loop (see performance.ts)
+  private laps = 0
+  private readonly weights = new Float32Array(KEYFRAMES)
+  private readonly splash = new Dust(new THREE.Color('#f3f8fb'), 1.5)
+  private readonly dry = Array.from({ length: 4 }, () => new THREE.Vector3())
+  private readonly wet = Array.from({ length: 4 }, () => new THREE.Vector3())
+  private readonly view = { distance: 1000, yaw: 0.2, target: new THREE.Vector3(), follow: 0.85 }
+  private restHeight = 0
+  private lift = 0
   private onScreen = true
   private disposed = false
 
@@ -74,6 +80,7 @@ export class HeroEngine {
   private readonly plate = { x: 0, y: 0, vx: 0, vy: 0, rotation: 0, width: 300, height: 240, opacity: 0, flash: 0 }
   private readonly pointer = { x: 0, y: 0, inside: false, touch: false }
   private readonly dock = new THREE.Vector3(0, 44, 36)
+  private readonly dockAt = new THREE.Vector3()
   private releaseTimer = 0
   private holdLeft = 0
   private exposeFull = false
@@ -82,8 +89,8 @@ export class HeroEngine {
   private regionAge = 0
   private readonly v = new THREE.Vector3()
 
-  /** Test hook: pin the stride phase and/or the plate; `distance` scales how far back the camera stands. */
-  debug: { phase?: number; distance?: number; plate?: { x: number; y: number; width?: number; height?: number } } = {}
+  /** Test hook: pin the moment (`phase`: 0..1 of the loop, or `time` in seconds) and/or the plate; `distance` scales how far back the camera stands. */
+  debug: { phase?: number; time?: number; distance?: number; plate?: { x: number; y: number; width?: number; height?: number } } = {}
 
   constructor(opts: HeroOptions) {
     this.opts = opts
@@ -96,11 +103,15 @@ export class HeroEngine {
     this.renderer.toneMapping = THREE.NeutralToneMapping
     this.renderer.toneMappingExposure = 1.0
 
-    this.world = new World(this.scene, GROUND_Y, DRESSAGE)
+    this.world = new World(this.scene, GROUND_Y)
     this.environment = this.world.bake(this.renderer)
+    this.world.lay(COURSE, this.environment)
     this.skeleton = new Skeleton(this.radiograph.bone)
     this.radiograph.scene.add(this.skeleton.root)
-    this.scene.add(this.dust.points)
+    this.scene.add(this.dust.points, this.splash.points)
+    pose(0, this.weights)
+    this.skeleton.update(this.weights)
+    this.restHeight = this.skeleton.height
 
     // eyes: dark, wet, and the one place on a horse that takes a sharp highlight
     const eye = new THREE.Mesh(
@@ -121,7 +132,7 @@ export class HeroEngine {
     ]).then(([gltf, poses]) => {
       if (this.disposed) return
       const source = (gltf.scene.children[0] as THREE.Mesh).geometry
-      const geometry = refineHorse(source, new Float32Array(poses), gait.frames, COAT)
+      const geometry = refineHorse(source, new Float32Array(poses), KEYFRAMES, COAT)
       source.dispose()
       const horse = new THREE.Mesh(geometry, coatMaterial(this.environment, COAT))
       horse.castShadow = true
@@ -133,7 +144,7 @@ export class HeroEngine {
       tissue.morphTargetInfluences = horse.morphTargetInfluences
       tissue.frustumCulled = false
       this.radiograph.scene.add(tissue)
-      this.mane = buildMane(geometry, this.environment, !DRESSAGE, COAT !== 'black')
+      this.mane = buildMane(geometry, this.environment, false, COAT !== 'black')
       this.mane.mesh.morphTargetInfluences = horse.morphTargetInfluences
       this.scene.add(this.mane.mesh, this.eyes)
       this.horse = horse
@@ -171,7 +182,10 @@ export class HeroEngine {
     p.x = e.clientX - rect.left
     p.y = e.clientY - rect.top
     if (p.touch && e.type === 'pointermove' && e.pressure === 0) return
-    p.inside = this.isPlateArea(e)
+    // the plate lets go before any part of it, handle included, would reach the navigation bar
+    const nav = this.opts.container.querySelector('header')
+    const top = (p.touch ? p.y - this.plate.height * 0.62 : p.y) - this.plate.height / 2 - PLATE_HEADROOM
+    p.inside = this.isPlateArea(e) && (!nav || top > nav.getBoundingClientRect().bottom - rect.top)
     window.clearTimeout(this.releaseTimer)
     this.opts.container.classList.toggle('is-carrying', p.inside)
   }
@@ -210,27 +224,39 @@ export class HeroEngine {
     const wide = THREE.MathUtils.smoothstep(aspect, 0.75, 1.6)
     const tan = Math.tan((FOV * Math.PI) / 360)
     const span = THREE.MathUtils.lerp(0.98, 0.5, wide)
-    // a collected horse is shorter than one at full stretch, and can be framed closer
-    const length = DRESSAGE ? 300 : 340
-    const distance = Math.max(length / (span * 2 * tan * aspect), 215 / (0.56 * 2 * tan)) * (this.debug.distance ?? 1)
-    const yaw = 0.2
-    const target = new THREE.Vector3(0, 86, DRESSAGE ? 2 : -18)
+    this.view.distance = Math.max(330 / (span * 2 * tan * aspect), 215 / (0.56 * 2 * tan)) * (this.debug.distance ?? 1)
+    this.view.target.set(0, 86, -8)
+    // on a phone the words are right above the horse: there the camera rises with it all the way
+    this.view.follow = THREE.MathUtils.lerp(1, 0.85, wide)
     this.camera.aspect = aspect
-    this.camera.position.set(target.x + Math.cos(yaw) * distance, 58, target.z + Math.sin(yaw) * distance)
-    this.camera.lookAt(target)
     // slide the picture rather than turn the camera: text sits left (or above, on a phone)
     const shiftX = THREE.MathUtils.lerp(0, 0.17, wide) * w
     const shiftY = THREE.MathUtils.lerp(0.15, 0.04, wide) * h
     this.camera.setViewOffset(w, h, -shiftX, -shiftY, w, h)
     this.camera.updateProjectionMatrix()
-    this.camera.updateMatrixWorld()
+    // the plate's dock is a place on the page: fixed where the forelimbs stand, wherever the camera goes later
+    const lift = this.lift
+    this.lift = 0
+    this.aim()
+    this.toScreen(this.dock, this.dockAt)
+    this.lift = lift
+    this.aim()
     this.radiograph.reference.value = -this.v.set(0, 90, -20).applyMatrix4(this.camera.matrixWorldInverse).z
     this.dust.setScale((h * this.renderer.getPixelRatio()) / (2 * tan))
+    this.splash.setScale((h * this.renderer.getPixelRatio()) / (2 * tan))
 
     const pw = THREE.MathUtils.clamp(w * 0.23, 190, 340)
     this.plate.width = Math.round(Math.min(pw, w * 0.56))
     this.plate.height = Math.round(this.plate.width * 0.8)
     if (!this.raf) this.frame(performance.now())
+  }
+
+  /** Point the camera at the horse, following it up when it leaves the ground. */
+  private aim() {
+    const { distance: d, yaw, target, follow } = this.view, up = this.lift * follow
+    this.camera.position.set(target.x + Math.cos(yaw) * d, 58 + up, target.z + Math.sin(yaw) * d)
+    this.camera.lookAt(target.x, target.y + up, target.z)
+    this.camera.updateMatrixWorld()
   }
 
   private toScreen(world: THREE.Vector3, out: THREE.Vector3) {
@@ -258,23 +284,42 @@ export class HeroEngine {
     this.last = now
     const still = this.reducedMotion.matches
 
-    // gait
-    if (!still) this.phase = (this.phase + dt / STRIDE_TIME) % 1
-    if (this.debug.phase !== undefined) this.phase = this.debug.phase
-    const influences = this.horse?.morphTargetInfluences
-    if (influences) {
-      const { keys, weights } = strideBlend(this.phase)
-      influences.fill(0)
-      for (let j = 0; j < 4; j++) influences[keys[j]] += weights[j]
+    // where in the loop
+    if (!still) {
+      this.time += dt
+      if (this.time >= DURATION) { this.time -= DURATION; this.laps++ }
     }
-    this.skeleton.update(this.phase)
+    if (this.debug.time !== undefined) this.time = this.debug.time % DURATION
+    if (this.debug.phase !== undefined) this.time = (((this.debug.phase % 1) + 1) % 1) * DURATION
+    const pinned = this.debug.time !== undefined || this.debug.phase !== undefined
+
+    pose(this.time, this.weights)
+    const influences = this.horse?.morphTargetInfluences
+    if (influences) for (let k = 0; k < KEYFRAMES; k++) influences[k] = this.weights[k]
+    this.skeleton.update(this.weights)
     this.eyes.matrix.copy(this.skeleton.head)
     this.eyes.matrixWorldNeedsUpdate = true
-    this.mane?.setPhase(this.phase)
+    this.mane?.setPhase(this.time / 1.16)
+
+    // the ground, and whatever stands on it, comes to the horse
+    const here = distance(this.time)
+    this.world.travel(this.laps * COURSE.lap + here)
     if (!still) {
-      this.world.advance((dt / STRIDE_TIME) * STRIDE_LENGTH)
-      this.dust.update(dt, this.skeleton.soles, GROUND_Y, STRIDE_LENGTH / STRIDE_TIME, DRESSAGE)
+      // each hoof throws sand, or water where the track is flooded
+      const pace = speed(this.time), surface = GROUND_Y + WATER_DEPTH
+      this.skeleton.soles.forEach((sole, i) => {
+        const at = here + sole.z, flooded = at > COURSE.water[0] && at < COURSE.water[1]
+        this.dry[i].copy(sole); this.wet[i].copy(sole)
+        ;(flooded ? this.dry[i] : this.wet[i]).y = 1e4
+      })
+      this.dust.update(dt, this.dry, GROUND_Y, pace, pace < 60)
+      this.splash.update(dt, this.wet, surface, pace, false)
     }
+
+    // follow the horse over its fences
+    const rise = Math.max(0, this.skeleton.height - this.restHeight - LIFT_SLACK)
+    this.lift = pinned ? rise : this.lift + (rise - this.lift) * (1 - Math.exp(-dt * 7))
+    this.aim()
 
     this.movePlate(dt, still)
     this.renderer.render(this.scene, this.camera)
@@ -294,8 +339,7 @@ export class HeroEngine {
     const p = this.plate, ptr = this.pointer
     const carried = ptr.inside
     // rest in the dock, over the forelimbs, until someone picks the plate up
-    const dock = this.toScreen(this.dock, this.v)
-    let tx = dock.x, ty = dock.y
+    let tx = this.dockAt.x, ty = this.dockAt.y
     if (carried) {
       tx = ptr.x
       ty = ptr.touch ? ptr.y - p.height * 0.62 : ptr.y // keep it clear of the fingertip
@@ -363,6 +407,7 @@ export class HeroEngine {
     this.skeleton.dispose()
     this.radiograph.dispose()
     this.dust.dispose()
+    this.splash.dispose()
     this.mane?.dispose()
     this.eyes.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
     if (this.horse) { this.horse.geometry.dispose(); (this.horse.material as THREE.Material).dispose() }

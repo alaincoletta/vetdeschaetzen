@@ -40,7 +40,7 @@ const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gp
  * @param plate 'none' | 'full' | 'rear' (radiograph from mid-trunk back) | 'front' | 'window' (a framed plate over the hindquarters)
  * @param html  overlay markup (optional)
  */
-async function card({ file, width, height, scale = 2, phase = 0.67, plate = 'none', html = '', css = '', distance = 1, dark = false, quality = 88 }) {
+async function card({ file, width, height, scale = 2, time = 1.45, plate = 'none', html = '', css = '', distance = 1, dark = false, quality = 88 }) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForSelector('.hero--ready', { timeout: 20000 });
@@ -49,16 +49,16 @@ async function card({ file, width, height, scale = 2, phase = 0.67, plate = 'non
     if (html) { const el = document.createElement('div'); el.className = 'card' + (dark ? ' on-dark' : ''); el.innerHTML = html; document.querySelector('.hero').append(el); }
   }, { html, dark });
   await page.waitForTimeout(500); // let the engine pick up the new size
-  await page.evaluate(({ phase, plate, width, height, distance }) => {
+  await page.evaluate(({ time, plate, width, height, distance }) => {
     const hero = window.__hero;
-    hero.debug.phase = phase;
+    hero.debug.time = time; // seconds into the loop: 1.45 is the piaffe with the near foreleg raised
     if (distance !== 1) { hero.debug.distance = distance; hero.resize(); } // stand further back, for room above the horse
     const at = (x, y, z) => hero.toScreen(hero.dock.clone().set(x, y, z), hero.dock.clone());
     const mid = at(0, 90, -12).x;
     const pad = 60;
     if (plate === 'window') {
       // from the girth to behind the tail, from above the croup to below the hooves
-      const a = at(0, 172, 20), b = at(0, -7, -185);
+      const a = at(0, 170, 20), b = at(0, -7, -150);
       const rect = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, width: b.x - a.x, height: b.y - a.y };
       hero.debug.plate = rect;
       const frame = document.createElement('div');
@@ -71,7 +71,7 @@ async function card({ file, width, height, scale = 2, phase = 0.67, plate = 'non
       : plate === 'full' ? { x: width / 2, y: height / 2, width: width + pad, height: height + pad }
       : plate === 'rear' ? { x: (mid + width + pad) / 2, y: height / 2, width: width + pad - mid, height: height + pad }
       : { x: (mid - pad) / 2, y: height / 2, width: mid + pad, height: height + pad };
-  }, { phase, plate, width, height, distance });
+  }, { time, plate, width, height, distance });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(900);
   const target = path.join(out, file);
@@ -82,13 +82,13 @@ async function card({ file, width, height, scale = 2, phase = 0.67, plate = 'non
 }
 
 // ── stills, for whoever lays out the next flyer ──────────────────────────
-await card({ file: 'still-horse.jpg', width: 1920, height: 1080, scale: 1, phase: 0.67 });
-await card({ file: 'still-radiograph.jpg', width: 1920, height: 1080, scale: 1, phase: 0.67, plate: 'full' });
-await card({ file: 'still-split.jpg', width: 1920, height: 1080, scale: 1, phase: 0.67, plate: 'rear' });
+await card({ file: 'still-horse.jpg', width: 1920, height: 1080, scale: 1, time: 1.45 });
+await card({ file: 'still-radiograph.jpg', width: 1920, height: 1080, scale: 1, time: 1.45, plate: 'full' });
+await card({ file: 'still-split.jpg', width: 1920, height: 1080, scale: 1, time: 1.45, plate: 'rear' });
 
 // ── link preview (Open Graph), 1200 × 630 ────────────────────────────────
 const og = await card({
-  file: 'og-image.jpg', width: 1200, height: 630, plate: 'rear', phase: 0.67,
+  file: 'og-image.jpg', width: 1200, height: 630, plate: 'rear', time: 1.45,
   html: `<div class="box haze" style="left:64px; bottom:66px; width:500px; --h:66px; --k:13px; --p:20px; --gap:18px">
       <p class="k">Dr. Melanie de Schaetzen · DVM</p>
       <h1>See the horse <em>beneath</em> the horse.</h1>
@@ -100,7 +100,7 @@ fs.copyFileSync(og, path.join(root, 'public/og-image.jpg'));
 
 // ── LinkedIn banner, 1584 × 396 (the profile photo covers the lower left) ─
 await card({
-  file: 'linkedin-banner.jpg', width: 1584, height: 396, plate: 'rear', phase: 0.67,
+  file: 'linkedin-banner.jpg', width: 1584, height: 396, plate: 'rear', time: 1.45,
   html: `<div class="box haze" style="left:430px; top:92px; width:520px; --h:50px; --k:12px; --p:17px; --gap:12px">
       <p class="k">Equine orthopaedics · Pre-purchase examinations</p>
       <h1>See the horse <em>beneath</em> the horse.</h1>
@@ -110,7 +110,7 @@ await card({
 
 // ── square posts, 1080 × 1080 ────────────────────────────────────────────
 await card({
-  file: 'post-brand.jpg', width: 1080, height: 1080, scale: 1, plate: 'window', phase: 0.67, distance: 1.2,
+  file: 'post-brand.jpg', width: 1080, height: 1080, scale: 1, plate: 'window', time: 1.45, distance: 1.2,
   html: `<div class="box" style="left:72px; top:64px">${MARK}</div>
     <div class="box" style="left:72px; top:150px; width:900px; --h:104px; --k:17px; --gap:26px">
       <p class="k">Dr. Melanie de Schaetzen · DVM</p>
@@ -121,7 +121,7 @@ await card({
     </div>`,
 });
 await card({
-  file: 'post-record.jpg', width: 1080, height: 1080, scale: 1, plate: 'full', phase: 0.67, dark: true,
+  file: 'post-record.jpg', width: 1080, height: 1080, scale: 1, plate: 'full', time: 1.45, dark: true,
   // lift the horse clear of the list; the strip this uncovers is the same black as the film
   css: '.hero { background: #030406 !important } .hero__stage { transform: translateY(-64px) }',
   html: `<div class="box" style="left:72px; top:64px; --mark:24px">${MARK}</div>
@@ -137,7 +137,7 @@ await card({
     </div>`,
 });
 await card({
-  file: 'post-teaching.jpg', width: 1080, height: 1080, scale: 1, plate: 'window', phase: 0.67, distance: 1.2,
+  file: 'post-teaching.jpg', width: 1080, height: 1080, scale: 1, plate: 'window', time: 1.45, distance: 1.2,
   html: `<div class="box" style="left:72px; top:64px">${MARK}</div>
     <div class="box" style="left:72px; top:150px; width:920px; --h:80px; --k:17px; --gap:24px">
       <p class="k">Teaching · VetPD · 1–2 October 2027 · Poznań</p>
@@ -149,7 +149,7 @@ await card({
 });
 
 // ── one-pager (A4 PDF) ───────────────────────────────────────────────────
-await card({ file: 'one-pager-header.jpg', width: 794, height: 302, plate: 'rear', phase: 0.67 });
+await card({ file: 'one-pager-header.jpg', width: 794, height: 302, plate: 'rear', time: 1.45 });
 {
   const page = await browser.newPage();
   await page.goto('file://' + path.join(root, 'marketing/one-pager.html'));

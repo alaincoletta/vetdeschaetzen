@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import * as B from './bones'
 import { merge, type Geo, type V3 } from './geom'
-import gait from './gait.json'
+import clips from './clips.json'
 import { Landmarks } from './landmarks'
 
 const X = new THREE.Vector3(1, 0, 0)
@@ -128,7 +128,8 @@ export class Skeleton {
         { label: fore ? `${id} shoulder` : `${id} hip`, detail: fore ? 'Scapulohumeral joint' : 'Coxofemoral joint', position: leg.root },
       )
     }
-    this.update(0)
+    this.poseAxial()
+    for (const leg of this.legs) this.updateLeg(leg)
   }
 
   private add(g: Geo, name: string): THREE.Mesh {
@@ -189,7 +190,7 @@ export class Skeleton {
         const down: V3 = [0, -Math.cos(sweep), -Math.sin(sweep)]
         // rib ends were measured with the back (T10) at its height in the model's own pose
         const drop = (this.column[n].y - (this.column[16].y - 125) - RIB_END_Y[t]) / Math.cos(RIB_SWEEP[t] * DEG)
-        for (const l of [1, -1]) parts.push(B.rib(l, RIB_WIDTH[t] * gait.slim, drop, down, RIB_ARC[t] * DEG))
+        for (const l of [1, -1]) parts.push(B.rib(l, RIB_WIDTH[t] * clips.slim, drop, down, RIB_ARC[t] * DEG))
       } else if (n < 31) {
         parts.push(B.vertebra({ len, r: 2.1, w: 2.6, arch: 1.3, spine: 6.6, lean: -6 * DEG + pitch, spineLen: len * 0.66, wing: 8.5, wingLen: len * 0.5, wingDrop: 0.8, facets: 0.9 }))
       } else if (n < 36) {
@@ -306,9 +307,12 @@ export class Skeleton {
 
   // ── per-frame ───────────────────────────────────────────────────
 
-  /** Pose the skeleton for a position in the stride (`phase` in 0..1). */
-  update(phase: number) {
-    this.lm.sample(phase)
+  /** Height of the middle of the back, for anything that wants to follow the horse up and down. */
+  get height(): number { return this.axial.back.y }
+
+  /** Pose the skeleton from keyframe weights (see performance.ts). */
+  update(weights: ArrayLike<number>) {
+    this.lm.sample(weights)
     this.poseAxial()
     for (const leg of this.legs) this.updateLeg(leg)
   }

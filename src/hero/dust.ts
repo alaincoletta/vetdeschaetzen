@@ -11,11 +11,14 @@ export class Dust {
   private readonly velocity = new Float32Array(COUNT * 3)
   /** x: age (seconds, negative = unused), y: size, z: opacity seed */
   private readonly state = new Float32Array(COUNT * 3)
+  private readonly vigour: number
   private next = 0
   private carry = 0
   private readonly airborne: boolean[] = []
 
-  constructor(color: THREE.Color) {
+  /** @param vigour  how hard the puffs are thrown, and how big they grow (1 for sand; more for water) */
+  constructor(color: THREE.Color, vigour = 1) {
+    this.vigour = vigour
     const geometry = new THREE.BufferGeometry()
     this.state.fill(-1)
     geometry.setAttribute('position', new THREE.BufferAttribute(this.position, 3).setUsage(THREE.DynamicDrawUsage))
@@ -93,7 +96,7 @@ export class Dust {
         if (landed) this.airborne[hoof] = false
         n = landed ? 7 : 0
       }
-      const kick = puffs ? 0.45 : 1
+      const kick = (puffs ? 0.45 : 1) * this.vigour
       for (let k = 0; k < n; k++) {
         const i = this.next
         this.next = (this.next + 1) % COUNT
@@ -104,7 +107,7 @@ export class Dust {
         v[i * 3 + 1] = (16 + Math.random() * 42) * kick
         v[i * 3 + 2] = puffs ? -speed + (Math.random() - 0.5) * 22 : -speed * (0.15 + Math.random() * 0.35)
         s[i * 3] = 0
-        s[i * 3 + 1] = 16 + Math.random() * 22
+        s[i * 3 + 1] = (16 + Math.random() * 22) * this.vigour
         s[i * 3 + 2] = 0.16 + Math.random() * 0.2
       }
     })

@@ -57,21 +57,22 @@
 
 /* ── copy ───────────────────────────────────────────────────── */
 
+/* The words sit on a sheet of frosted glass: fences and water pass behind them on their way
+   to the horse, and the copy has to stay readable whatever is back there. */
 .hero__copy {
+  --pad: clamp(1.25rem, 2vw, 1.9rem);
   position: absolute;
   z-index: 2;
-  left: var(--gutter);
-  bottom: clamp(2.5rem, 11vh, 7.5rem);
-  width: min(33rem, 42vw);
-}
-/* a breath of morning haze behind the words, so the rail and treeline never fight them */
-.hero__copy::before {
-  content: '';
-  position: absolute;
-  inset: -4rem -6rem -4rem -8rem;
-  z-index: -1;
-  background: radial-gradient(closest-side, rgb(250 238 222 / 0.78), rgb(250 238 222 / 0.5) 55%, transparent);
-  pointer-events: none;
+  left: calc(var(--gutter) - var(--pad));
+  bottom: clamp(2rem, 9vh, 6rem);
+  width: calc(min(33rem, 42vw) + 2 * var(--pad));
+  padding: var(--pad);
+  border-radius: 22px;
+  background: rgb(250 242 230 / 0.74);
+  border: 1px solid rgb(255 255 255 / 0.5);
+  box-shadow: 0 24px 60px -36px rgb(18 30 40 / 0.55);
+  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  backdrop-filter: blur(16px) saturate(1.15);
 }
 .eyebrow {
   margin: 0 0 1.1rem;
@@ -214,7 +215,7 @@
 @media (max-width: 820px) {
   .hero { min-height: 640px; }
   .hero__nav nav a:not(.nav__cta) { display: none; }
-  .hero__copy { top: clamp(4.6rem, 11vh, 6.5rem); bottom: auto; width: auto; right: var(--gutter); }
+  .hero__copy { top: clamp(4.4rem, 10vh, 6rem); bottom: auto; width: auto; right: calc(var(--gutter) - var(--pad)); }
   .hero h1 { font-size: clamp(2.2rem, 9.4vw, 3.2rem); }
   .lede { font-size: 0.98rem; margin-top: 1rem; }
   .hero__actions { margin-top: 1.3rem; gap: 1.1rem; }

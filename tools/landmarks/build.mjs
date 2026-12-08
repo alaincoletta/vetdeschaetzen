@@ -1,19 +1,20 @@
-// Derives per-keyframe skeletal landmarks for the gait the hero performs (tools/gait), and
-// writes that gait's keyframes for the site. The model has no rig, so joints are recovered
+// Derives per-keyframe skeletal landmarks for every clip the hero performs (tools/gait), and
+// writes those clips' keyframes for the site. The model has no rig, so joints are recovered
 // from the surface itself:
 //  - limb joints  = centroids of the edge rings that encircle each limb segment
 //  - trunk points = anatomical points chosen in frame 0, carried along by a
 //                   rigid (Kabsch) fit of the surrounding skin vertices.
-// Anatomy is defined once, on the model's own first keyframe (W); the gait's keyframes (M)
-// are then followed from there.
-// Run: npm run landmarks   →  src/hero/landmarks.json, src/hero/gait.json, public/models/poses.bin
+// Anatomy is defined once, on the model's own first keyframe (W); the clips' keyframes (M),
+// laid end to end, are then followed from there.
+// Run: npm run landmarks   →  src/hero/landmarks.json, src/hero/clips.json, public/models/poses.bin
 import fs from 'node:fs';
 import { frames as W, N as NW } from './glb.mjs';
 import { rigidFit } from './rigid.mjs';
 import { rings } from './rings.mjs';
-import { gait } from '../gait/index.mjs';
+import { clips, facts } from '../gait/author.mjs';
 
-const M = gait.frames;
+const index = {}; const M = [];
+for (const [name, make] of Object.entries(clips)) { const frames = make(); index[name] = { start: M.length, count: frames.length }; M.push(...frames); }
 
 const P0 = W[0];
 const pt = (f, i) => [f[i * 3], f[i * 3 + 1], f[i * 3 + 2]];
@@ -77,9 +78,15 @@ fs.writeFileSync(outFile, JSON.stringify(data));
 console.log(report.join('\n')); console.log(names.length, 'landmarks,', fs.statSync(outFile).size, 'bytes');
 console.log('croup rms', groupFits.croup.map(f => f.rms.toFixed(1)).join(' '));
 
-// the gait itself: cage keyframes for the site to refine and animate
+// the clips themselves: cage keyframes for the site to refine and animate
 const poses = new Float32Array(M.length * NW * 3);
 M.forEach((f, k) => poses.set(f, k * NW * 3));
 fs.writeFileSync(new URL('../../public/models/poses.bin', import.meta.url), Buffer.from(poses.buffer));
-fs.writeFileSync(new URL('../../src/hero/gait.json', import.meta.url), JSON.stringify({ name: gait.name, style: gait.style, frames: M.length, vertices: NW, period: gait.period, travel: Math.round(gait.travel), slim: gait.slim }) + '\n');
-console.log(`gait: ${gait.name}, ${M.length} keyframes`);
+const round = v => Math.round(v * 1000) / 1000;
+fs.writeFileSync(new URL('../../src/hero/clips.json', import.meta.url), JSON.stringify({
+  vertices: NW, frames: M.length, slim: facts.slim,
+  piaffe: { ...index.piaffe, period: facts.piaffe.period },
+  gallop: { ...index.gallop, travel: round(facts.gallop.travel) },
+  jump: { ...index.jump, takeoff: facts.jump.takeoff, landing: facts.jump.landing },
+}, null, 2) + '\n');
+console.log('clips:', Object.entries(index).map(([n, c]) => `${n} ${c.count}`).join(', '), `(${M.length} keyframes, ${(poses.byteLength / 1024).toFixed(0)} kB)`);

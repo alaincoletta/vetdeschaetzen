@@ -2,6 +2,7 @@
 // a rail and a far treeline for parallax. The horse itself never travels —
 // the world does.
 import * as THREE from 'three'
+import { Track, type Course } from './course'
 
 export const PALETTE = {
   zenith: new THREE.Color('#5f9bcb'),
@@ -140,10 +141,12 @@ export class World {
   private readonly posts: THREE.InstancedMesh
   private readonly disposables: { dispose(): void }[] = []
   private travelled = 0
+  private track?: Track
+  private readonly groundY: number
   private readonly m = new THREE.Matrix4()
 
-  /** @param arena  true for a dressage arena (low white boards close by) rather than a gallop with a far rail */
-  constructor(scene: THREE.Scene, groundY: number, arena: boolean) {
+  constructor(scene: THREE.Scene, groundY: number) {
+    this.groundY = groundY
     scene.fog = new THREE.Fog(PALETTE.horizon, 1100, 5200)
 
     // sky
@@ -206,29 +209,17 @@ export class World {
     this.group.add(ground)
     this.disposables.push(ground.geometry, ground.material, this.sand)
 
+    // a white rail along the far side of the ground
     const white = new THREE.MeshStandardMaterial({ color: '#f6f1e7', roughness: 0.8, emissive: '#f6f1e7', emissiveIntensity: 0.4 })
-    let postGeo: THREE.BufferGeometry, railGeo: THREE.BufferGeometry
-    if (arena) {
-      // the long side of a dressage arena: low white boards, each a few metres long
-      postGeo = new THREE.BoxGeometry(5, 30, POST_GAP - 14)
-      railGeo = new THREE.BoxGeometry(9, 3, POSTS * POST_GAP)
-      this.posts = new THREE.InstancedMesh(postGeo, white, POSTS)
-      this.posts.position.set(-470, groundY + 17, 0)
-      const feet = new THREE.Mesh(railGeo, white)
-      feet.position.set(-470, groundY + 1.5, 0)
-      this.group.add(feet)
-    } else {
-      // rail on the far side of the gallop
-      const railX = -1150
-      postGeo = new THREE.BoxGeometry(5, 104, 5)
-      this.posts = new THREE.InstancedMesh(postGeo, white, POSTS)
-      this.posts.position.set(railX, groundY + 52, 0)
-      railGeo = new THREE.BoxGeometry(4, 7, POSTS * POST_GAP)
-      for (const y of [98, 58]) {
-        const rail = new THREE.Mesh(railGeo, white)
-        rail.position.set(railX + 5, groundY + y, 0)
-        this.group.add(rail)
-      }
+    const railX = -1150
+    const postGeo = new THREE.BoxGeometry(5, 104, 5)
+    this.posts = new THREE.InstancedMesh(postGeo, white, POSTS)
+    this.posts.position.set(railX, groundY + 52, 0)
+    const railGeo = new THREE.BoxGeometry(4, 7, POSTS * POST_GAP)
+    for (const y of [98, 58]) {
+      const rail = new THREE.Mesh(railGeo, white)
+      rail.position.set(railX + 5, groundY + y, 0)
+      this.group.add(rail)
     }
     this.posts.frustumCulled = false
     this.group.add(this.posts)
@@ -247,7 +238,7 @@ export class World {
     this.disposables.push(treeGeo, treeMat, this.trees)
 
     scene.add(this.group)
-    this.advance(0)
+    this.travel(0)
   }
 
   /**
@@ -270,9 +261,16 @@ export class World {
     return this.environment.texture
   }
 
-  /** Slide the world backwards by `distance` (model units) under the horse. */
-  advance(distance: number) {
-    this.travelled += distance
+  /** Set out what stands along the lap. Needs the baked sky, for the water and the gilding. */
+  lay(course: Course, environment: THREE.Texture) {
+    this.track = new Track(course, this.groundY, environment)
+    this.group.add(this.track.group)
+    this.travel(this.travelled)
+  }
+
+  /** Put the world where it is once the horse has covered `distance` (model units) in all. */
+  travel(distance: number) {
+    this.travelled = distance
     this.sand.offset.y = -((this.travelled / GROUND_TILE) % 1)
     this.trees.offset.x = -((this.travelled / (TREELINE_LENGTH / TREELINE_REPEAT)) % 1)
     const span = POSTS * POST_GAP
@@ -281,10 +279,12 @@ export class World {
       this.posts.setMatrixAt(i, this.m.makeTranslation(0, 0, z))
     }
     this.posts.instanceMatrix.needsUpdate = true
+    this.track?.travel(distance)
   }
 
   dispose() {
     for (const d of this.disposables) d.dispose()
+    this.track?.dispose()
     this.environment?.dispose()
     this.group.removeFromParent()
   }

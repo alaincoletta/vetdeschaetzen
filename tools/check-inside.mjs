@@ -31,8 +31,8 @@ const result = await page.evaluate(async filter => {
     return false;
   };
   const re = new RegExp(filter); const worst = {}; let sum = 0;
-  for (let k = 0; k < 30; k++) {
-    hero.debug.phase = k / 30;
+  for (let k = 0; k < 90; k++) {
+    hero.debug.phase = k / 90;
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     for (let i = 0; i < nv; i++) { horse.getVertexPosition(i, v); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; }
     for (const m of hero.skeleton.root.children) {
@@ -40,7 +40,7 @@ const result = await page.evaluate(async filter => {
       const pos = m.geometry.attributes.position, den = m.geometry.attributes.density; let o = 0, n = 0;
       for (let i = 0; i < pos.count; i += 5) { if (den.getX(i) <= 0) continue; w.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); n++; if (!covered(w)) o++; }
       const f = o / Math.max(1, n); sum += f;
-      if (!worst[m.name] || f > worst[m.name].f) worst[m.name] = { f, phase: k / 30 };
+      if (!worst[m.name] || f > worst[m.name].f) worst[m.name] = { f, phase: k / 90 };
     }
   }
   const bad = Object.entries(worst).filter(([, o]) => o.f > 0.004).sort((a, b) => b[1].f - a[1].f);

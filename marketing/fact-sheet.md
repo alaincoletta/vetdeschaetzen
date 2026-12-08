@@ -59,7 +59,7 @@ The one-pager uses my English translation of the last sentence. ✎
    grouped all three as World Championships and read Aachen as the 2026 edition. If you
    meant the annual CHIO Aachen, the line needs changing in `src/content.ts`, the
    one-pager and `post-record.jpg`.
-3. **The horse on the site** is a black horse in passage, made with Zonik Plus in mind
+3. **The horse on the site** is a black horse (piaffe, show jumping, cross-country), made with Zonik Plus in mind
    (Justin Verboomen's black Hanoverian stallion, double European champion at Le Crozet
    in 2025 [9]). The site does not name him and gives the horse no markings. Naming him,
    or making the likeness closer, is a question for his rider and owner first.

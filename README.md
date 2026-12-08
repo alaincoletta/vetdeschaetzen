@@ -3,9 +3,11 @@
 Single-page site for an equine orthopaedic veterinarian specialising in pre-purchase
 examinations. Vite + React + TypeScript, with a three.js hero.
 
-The banner is a black horse in passage along the side of a dressage arena. Move the pointer over it and
-the cursor becomes a hand-held X-ray plate: wherever the plate overlaps the horse, it
-shows the skeleton underneath, moving with the animal. Click to hold an exposure for a
+The banner is a black horse working through a loop of three disciplines: it piaffes beside a
+dressage arena, strikes off and jumps a show-jumping oxer, gallops on into water and jumps
+a cross-country fence standing in it, then comes back to the piaffe. Move the pointer over
+it and the cursor becomes a hand-held X-ray plate: wherever the plate overlaps the horse,
+it shows the skeleton underneath, moving with the animal. Click to hold an exposure for a
 moment.
 
 ```sh
@@ -27,29 +29,33 @@ it as short hair under image-based light baked from the scene's own sky.
 the eyes ride the skull. Keyframes are blended with a Catmull–Rom cubic rather than
 linearly, which removes the stutter of a short cycle.
 
-**The passage** (and a piaffe) are authored in `tools/gait/dressage.mjs` out of the gallop
-itself, since a gallop already contains every limb position they need. The trunk of one
-keyframe is held still; each leg is transplanted from the keyframes where it is planted
-under the body and where it is lifted and flexed, carried by the rigid motion of the part
-of the trunk it hangs from; between any two such poses it is interpolated joint by joint
-so bones keep their length; the right legs borrow the left legs' motion, mirrored, because
-a gallop is not symmetrical. Diagonal pairs alternate. In passage each planted hoof travels
-back under the body at exactly the speed the arena slides past, the raised legs are held
-high for a beat before reaching forward, and the body sinks into each landing and springs
-off it into a moment of suspension. The neck carriage, the poll, the tail and a slightly
-longer, slimmer build are added on top.
+**The movements** are authored in `tools/gait/author.mjs` out of the gallop itself, since a
+gallop already contains every limb position they need: each leg planted under the body,
+lifted and flexed, folded tight, trailing, reaching. A trunk is chosen; each leg is
+transplanted from the keyframes that hold the wanted poses, carried by the rigid motion of
+the part of the trunk it hangs from; between any two such poses it is interpolated joint
+by joint so bones keep their length; the right legs can borrow the left legs' motion,
+mirrored, because a gallop is not symmetrical.
 
-`npm run landmarks` writes the movement to `public/models/poses.bin`. `GAIT=piaffe` gives
-the same horse on the spot; `GAIT=gallop` brings the original gallop back, with a bay's
-flowing mane and a far rail instead of arena boards (`src/hero/world.ts`,
-`src/hero/dust.ts`).
+- *Piaffe*: on the spot, diagonal pairs alternating, the body levelled on its planted hooves.
+- *Jump*: leaves the gallop off both hind legs, each leg following its own script of gallop
+  poses (forelegs folded, hind legs trailing then tucked), the whole thrown along a
+  ballistic arc: rearing off the hind hooves, flying, coming down onto the fore hooves.
+- *Passage* is authored too, but is not in the loop.
+
+`npm run landmarks` writes the clips to `public/models/poses.bin` and indexes them in
+`src/hero/clips.json`. **The loop** itself is `src/hero/performance.ts`: which clip plays
+when, how one hands over to the next, how fast the ground passes, and from that where the
+fences stand along the lap. `src/hero/course.ts` builds what the horse meets: arena boards,
+the oxer (grey stone pillars with gilded lions, after the Rolex Grand Prix in Geneva), the
+pond and the flagged log fence. The camera follows the horse up over its fences.
 
 **The skeleton** cannot come from the model, so it is recovered from the skin
 (`tools/landmarks/`): limb joints are the centroids of the edge rings that encircle each
 limb, trunk points are anatomical positions carried along by a rigid fit of the nearby
-skin, for whichever gait is being built. `npm run landmarks` writes those per-keyframe
+skin, for every keyframe of every clip. `npm run landmarks` writes those per-keyframe
 positions to `src/hero/landmarks.json` (and the coat masks to `src/hero/coat.json`). At runtime
-`src/hero/skeleton.ts` blends them exactly as the skin is blended and re-seats ~90 procedurally modelled bones (`src/hero/bones.ts`)
+`src/hero/skeleton.ts` blends them by the same keyframe weights as the skin and re-seats ~90 procedurally modelled bones (`src/hero/bones.ts`)
 every frame — shoulder, stifle and the whole vertebral column are solved, not keyframed.
 
 **The radiograph** (`src/hero/xray.ts`) is physically motivated. Skin and bones are drawn
@@ -85,7 +91,8 @@ npm run check:bones   # how much of each bone ever leaves the horse's silhouette
 ```
 
 `tools/shot.mjs` takes a screenshot of any URL. In dev, `window.__hero.debug` pins the
-stride (`phase: 0..1`) or the plate (`plate: { x, y, width, height }`).
+moment (`time` in seconds, or `phase: 0..1` of the loop) or the plate
+(`plate: { x, y, width, height }`).
 
 ## Marketing kit
 

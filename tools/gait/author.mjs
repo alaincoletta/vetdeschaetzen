@@ -1,23 +1,24 @@
-// Authors dressage movements (piaffe, passage) for a horse that only knows how to gallop.
+// Authors the movements of the hero (piaffe, passage, a jump) for a horse that only knows how
+// to gallop.
 //
 // The model has no rig, only 15 gallop keyframes. But a gallop already contains every limb
-// position these movements need: each leg planted anywhere under the body, and each leg lifted
-// and flexed. So they are assembled from the gallop itself:
+// position these movements need: each leg planted anywhere under the body, lifted and flexed,
+// folded tight under the chest, trailing behind, reaching forward. So they are assembled from
+// the gallop itself:
 //
-//   • the trunk of one keyframe is kept still;
-//   • each leg is transplanted from the keyframes where it stands, and where it is lifted,
-//     riding on the rigid motion of the part of the trunk it hangs from, so the modellers'
-//     own shoulder and thigh deformation comes with it;
+//   • a trunk is chosen (one keyframe held still, or a slow passage through a few);
+//   • each leg is transplanted from the keyframes that hold the wanted poses, riding on the
+//     rigid motion of the part of the trunk it hangs from, so the modellers' own shoulder and
+//     thigh deformation comes with it;
 //   • between any two such poses the limb is interpolated joint by joint (the mesh's edge
 //     rings are the joints), so bones keep their length;
-//   • diagonal pairs alternate, the body is levelled on its standing hooves, and the neck,
-//     head, tail and the spring in the fetlocks are added on top.
+//   • the whole pose is then stood on the ground, or thrown along a ballistic arc.
 //
-// Piaffe: on the spot, one diagonal lifting as the other is set down.
-// Passage: the same diagonals, travelling, with a moment of suspension between them and the
-//          raised legs held high for an instant before they reach forward.
+// Piaffe:  on the spot, one diagonal lifting as the other is set down.
+// Passage: the same diagonals, travelling, with suspension (not in the loop; see `passage`).
+// Jump:    from the gallop, off both hind legs, forelegs folded, and back into the gallop.
 //
-// Output: cage keyframes, consumed by the landmark builder and by the site.
+// Output: cage keyframes per clip, consumed by the landmark builder and by the site.
 import { frames as G, N, triangles } from '../landmarks/glb.mjs';
 import { rings } from '../landmarks/rings.mjs';
 import { rigidFit, mulv } from '../landmarks/rigid.mjs';
@@ -120,10 +121,10 @@ for (const [leg, spec] of Object.entries(LEGS)) {
 
 // ── assembling a pose ────────────────────────────────────────────────────
 const base = gallop(BASE);
-/** The whole mesh of gallop keyframe `f`, carried into the base trunk by the rigid motion of `part`. */
-function transplant(part, f) {
+/** The whole mesh of gallop keyframe `f`, carried onto a trunk (the base, unless given) by the rigid motion of `part`. */
+function transplant(part, f, trunk = base) {
   const source = gallop(f), ids = PARTS[part];
-  const fit = rigidFit(ids.map(i => get(source, i)), ids.map(i => get(base, i)));
+  const fit = rigidFit(ids.map(i => get(source, i)), ids.map(i => get(trunk, i)));
   const out = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) put(out, i, fit(get(source, i)));
   return out;
@@ -165,11 +166,13 @@ const sources = Object.fromEntries(Object.entries(LEGS).map(([leg, spec]) => {
   }
   return [leg, { stance, lift: transplant(spec.part, spec.lift) }];
 }));
-// give the right legs the left legs' motion, mirrored, starting from their own standing pose
-for (const [leg, spec] of Object.entries(LEGS)) {
-  if (!spec.like) continue;
-  const A = sources[spec.like].stance, B = sources[spec.like].lift, own = sources[leg].stance, out = sources[leg].lift;
-  const from = rings[spec.like], to = rings[leg];
+/**
+ * A gallop is not symmetrical, so a right leg sometimes has to do what the left one does.
+ * Takes the twin's motion from its pose A to its pose B, mirrors it, and applies it to this
+ * leg's `own` pose (the counterpart of A). Rings are written into `out`.
+ */
+function borrow(leg, twin, A, B, own, out) {
+  const from = rings[twin], to = rings[leg];
   const cA = ORDER.map(n => centroid(A, from[n])), cB = ORDER.map(n => centroid(B, from[n])), cO = ORDER.map(n => centroid(own, to[n]));
   const flip = v => [-v[0], v[1], v[2]], flipR = R => [R[0], -R[1], -R[2], -R[3], R[4], R[5], -R[6], R[7], R[8]];
   const c = [];
@@ -187,14 +190,19 @@ for (const [leg, spec] of Object.entries(LEGS)) {
     const turn = i < 2 ? hoofTurn : flipR(rigidFit(from[name].map(v => get(A, v)), from[name].map(v => get(B, v))).R);
     for (const v of to[name]) put(out, v, add(c[i], mulv(turn, sub(get(own, v), cO[i]))));
   });
+  return out;
+}
+// give the right legs the left legs' lift, starting from their own standing pose
+for (const [leg, spec] of Object.entries(LEGS)) {
+  if (spec.like) borrow(leg, spec.like, sources[spec.like].stance, sources[spec.like].lift, sources[leg].stance, sources[leg].lift);
 }
 
 const legs = Object.keys(LEGS);
 const eachLeg = fn => Object.fromEntries(legs.map(leg => [leg, fn(leg)]));
 
-/** One pose from the still trunk and a whole mesh per leg (of which only that leg's share is used). */
-function combine(posed) {
-  const out = Float32Array.from(base);
+/** One pose from a trunk (the base, unless given) and a whole mesh per leg, of which only that leg's share is used. */
+function combine(posed, trunk = base) {
+  const out = Float32Array.from(trunk);
   const weight = new Float32Array(N), offset = new Float32Array(N * 3);
   for (const leg of legs) {
     const P = posed[leg];
@@ -202,7 +210,7 @@ function combine(posed) {
       const w = follow[leg][i];
       if (w <= 0) continue;
       weight[i] += w;
-      for (let k = 0; k < 3; k++) offset[i * 3 + k] += w * (P[i * 3 + k] - base[i * 3 + k]);
+      for (let k = 0; k < 3; k++) offset[i * 3 + k] += w * (P[i * 3 + k] - trunk[i * 3 + k]);
     }
   }
   for (let i = 0; i < N; i++) { const k = 1 / Math.max(1, weight[i]); for (let c = 0; c < 3; c++) out[i * 3 + c] += offset[i * 3 + c] * k; }
@@ -364,19 +372,70 @@ export function passage(phase) {
   return finish(P, phase, 40, 9);
 }
 
-export const SLIM = BUILD.x;
-const sample = (fn, count) => Array.from({ length: count }, (_, k) => fn(k / count));
-export const gaits = {
-  piaffe: { frames: () => sample(piaffe, PIAFFE.keyframes), period: PIAFFE.period, travel: 0 },
-  passage: { frames: () => sample(passage, PASSAGE.keyframes), period: PASSAGE.period, travel: PASSAGE.stride * BUILD.z / PASSAGE.stance },
+// ── jump ─────────────────────────────────────────────────────────────────
+// Leaves the gallop at keyframe 12 (both hind legs under the body, forelegs already in the
+// air) and rejoins it at keyframe 6 of the next stride (forelegs down, hind legs coming
+// through). In between, each leg follows its own script of gallop poses: time (0..1 of the
+// jump) → keyframe, or 'tuck' for the tightest fold of the forelegs.
+const JUMP = {
+  keyframes: 32,
+  takeoff: 0.16,   // until here the hind hooves are on the ground and the forehand rises
+  landing: 0.86,   // from here the fore hooves are down and the hindquarters follow
+  height: 112,     // how high the flight carries the horse at its apex
+  rear: 26,        // degrees the forehand rises at take-off
+  dive: 20,        // degrees it points down at landing
+  trunk: [[0, 12], [0.5, 8], [1, 6]],
+  LF: [[0, 12], [0.22, 'tuck'], [0.6, 'tuck'], [0.76, 13], [0.82, 14.5], [0.87, 16.6], [0.9, 17.6], [0.94, 18.6], [1, 21]],
+  RF: [[0, 12], [0.22, 'tuck'], [0.58, 'tuck'], [0.7, 12], [0.79, 14], [0.84, 15], [0.89, 16.5], [0.94, 18.5], [1, 21]],
+  LH: [[0, 12], [0.1, 14], [0.17, 15.5], [0.32, 17.5], [0.58, 8.5], [0.84, 8.5], [1, 6]],
+  RH: [[0, 12], [0.13, 13.5], [0.3, 15.5], [0.56, 7], [0.84, 7], [1, 6]],
+};
+const script = (keys, t) => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++; return [keys[i][1], keys[i + 1][1], smooth(t, keys[i][0], keys[i + 1][0])]; };
+
+export function jump(t) {
+  // the trunk drifts from the take-off keyframe, through the rounded back of the gathered one, to the landing keyframe
+  const [f0, f1, k] = script(JUMP.trunk, t);
+  const A = gallop(f0), B = gallop(f1), trunk = A.map((v, i) => v + (B[i] - v) * k);
+  const pose = (leg, key) => {
+    const part = LEGS[leg].part;
+    if (key !== 'tuck') return transplant(part, key, trunk);
+    // folded as tight as the leading foreleg ever folds in the gallop; the other foreleg borrows it
+    if (leg === 'LF') return transplant(part, 10, trunk);
+    return borrow(leg, 'LF', transplant(part, 3, trunk), transplant(part, 10, trunk), transplant(part, 0, trunk), transplant(part, 6, trunk));
+  };
+  const P = combine(eachLeg(leg => { const [a, b, s] = script(JUMP[leg], t); return blendLimb(leg, pose(leg, a), pose(leg, b), s); }), trunk);
+
+  // the arc: rear off the hind hooves, fly, come down onto the fore hooves
+  const flight = Math.min(1, Math.max(0, (t - JUMP.takeoff) / (JUMP.landing - JUMP.takeoff)));
+  const rise = t < JUMP.takeoff ? JUMP.rear * smooth(t, 0, JUMP.takeoff)
+    : t > JUMP.landing ? -JUMP.dive * (1 - smooth(t, JUMP.landing, 1))
+    : JUMP.rear - (JUMP.rear + JUMP.dive) * smooth(flight, 0, 1);
+  const pivot = [0, 0, -85 + 160 * smooth(flight, 0, 1)]; // from under the hind hooves to under the fore hooves
+  const height = JUMP.height * 4 * flight * (1 - flight);
+  for (let i = 0; i < N; i++) {
+    const p = pitch(get(P, i), pivot, -rise * DEG);
+    put(P, i, [p[0] * BUILD.x, (p[1] + height) * BUILD.y, p[2] * BUILD.z]);
+  }
+  return P;
+}
+
+const sample = (fn, count, last = count) => Array.from({ length: count }, (_, k) => fn(k / last));
+/** The clips the hero's loop is cut from. `gallop` is the model's own, given the same build as the rest. */
+export const clips = {
+  piaffe: () => sample(piaffe, PIAFFE.keyframes),
+  gallop: () => G.map(f => f.map((v, i) => v * [BUILD.x, BUILD.y, BUILD.z][i % 3])),
+  jump: () => sample(jump, JUMP.keyframes, JUMP.keyframes - 1),
+};
+export const facts = {
+  slim: BUILD.x,
+  piaffe: { period: PIAFFE.period },
+  gallop: { travel: 395 * BUILD.z },
+  jump: { takeoff: JUMP.takeoff, landing: JUMP.landing },
 };
 
 if (process.argv[1] === import.meta.filename) {
   const { sideView } = await import('./view.mjs');
-  const which = process.argv[2] || 'passage', fn = which === 'piaffe' ? piaffe : passage;
-  const shown = (process.argv[3] || '0,0.1,0.19,0.3,0.4,0.5').split(',').map(Number);
-  console.log(JSON.stringify(sideView(shown.map(p => ({ label: which + ' ' + p, position: fn(p) })))), 'travel', gaits[which].travel.toFixed(0));
-  const rows = eachLeg(() => []);
-  for (let k = 0; k < 24; k++) { const P = fn(k / 24); for (const leg of legs) rows[leg].push(`${Math.min(...rings[leg].bottom.map(i => P[i * 3 + 1])).toFixed(0)}/${centroid(P, rings[leg].bottom)[2].toFixed(0)}`); }
-  console.log(legs.map(leg => leg + '  ' + rows[leg].join(' ')).join('\n'));
+  const which = process.argv[2] || 'jump', fn = { piaffe, passage, jump }[which];
+  const shown = (process.argv[3] || '0,0.16,0.3,0.5,0.7,0.86,0.93,1').split(',').map(Number);
+  console.log(JSON.stringify(sideView(shown.map(p => ({ label: which + ' ' + p, position: fn(p) })), '/tmp/gait.html', 4, 1.0)));
 }

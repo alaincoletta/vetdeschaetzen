@@ -1,0 +1,21 @@
+{
+  "vertices": 494,
+  "frames": 63,
+  "slim": 0.9,
+  "piaffe": {
+    "start": 0,
+    "count": 16,
+    "period": 1.16
+  },
+  "gallop": {
+    "start": 16,
+    "count": 15,
+    "travel": 410.8
+  },
+  "jump": {
+    "start": 31,
+    "count": 32,
+    "takeoff": 0.16,
+    "landing": 0.86
+  }
+}

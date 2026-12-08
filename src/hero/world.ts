@@ -142,7 +142,8 @@ export class World {
   private travelled = 0
   private readonly m = new THREE.Matrix4()
 
-  constructor(scene: THREE.Scene, groundY: number) {
+  /** @param arena  true for a dressage arena (low white boards close by) rather than a gallop with a far rail */
+  constructor(scene: THREE.Scene, groundY: number, arena: boolean) {
     scene.fog = new THREE.Fog(PALETTE.horizon, 1100, 5200)
 
     // sky
@@ -205,19 +206,31 @@ export class World {
     this.group.add(ground)
     this.disposables.push(ground.geometry, ground.material, this.sand)
 
-    // rail on the far side of the gallop
     const white = new THREE.MeshStandardMaterial({ color: '#f6f1e7', roughness: 0.8, emissive: '#f6f1e7', emissiveIntensity: 0.4 })
-    const railX = -1150
-    const postGeo = new THREE.BoxGeometry(5, 104, 5)
-    this.posts = new THREE.InstancedMesh(postGeo, white, POSTS)
-    this.posts.frustumCulled = false
-    this.posts.position.set(railX, groundY + 52, 0)
-    const railGeo = new THREE.BoxGeometry(4, 7, POSTS * POST_GAP)
-    for (const y of [98, 58]) {
-      const rail = new THREE.Mesh(railGeo, white)
-      rail.position.set(railX + 5, groundY + y, 0)
-      this.group.add(rail)
+    let postGeo: THREE.BufferGeometry, railGeo: THREE.BufferGeometry
+    if (arena) {
+      // the long side of a dressage arena: low white boards, each a few metres long
+      postGeo = new THREE.BoxGeometry(5, 30, POST_GAP - 14)
+      railGeo = new THREE.BoxGeometry(9, 3, POSTS * POST_GAP)
+      this.posts = new THREE.InstancedMesh(postGeo, white, POSTS)
+      this.posts.position.set(-470, groundY + 17, 0)
+      const feet = new THREE.Mesh(railGeo, white)
+      feet.position.set(-470, groundY + 1.5, 0)
+      this.group.add(feet)
+    } else {
+      // rail on the far side of the gallop
+      const railX = -1150
+      postGeo = new THREE.BoxGeometry(5, 104, 5)
+      this.posts = new THREE.InstancedMesh(postGeo, white, POSTS)
+      this.posts.position.set(railX, groundY + 52, 0)
+      railGeo = new THREE.BoxGeometry(4, 7, POSTS * POST_GAP)
+      for (const y of [98, 58]) {
+        const rail = new THREE.Mesh(railGeo, white)
+        rail.position.set(railX + 5, groundY + y, 0)
+        this.group.add(rail)
+      }
     }
+    this.posts.frustumCulled = false
     this.group.add(this.posts)
     this.disposables.push(postGeo, railGeo, white)
 

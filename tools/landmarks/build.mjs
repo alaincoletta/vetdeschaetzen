@@ -1,13 +1,19 @@
-// Derives per-keyframe skeletal landmarks from the morph-animated Horse.glb.
-// The model has no rig, so joints are recovered from the surface itself:
+// Derives per-keyframe skeletal landmarks for the gait the hero performs (tools/gait), and
+// writes that gait's keyframes for the site. The model has no rig, so joints are recovered
+// from the surface itself:
 //  - limb joints  = centroids of the edge rings that encircle each limb segment
 //  - trunk points = anatomical points chosen in frame 0, carried along by a
 //                   rigid (Kabsch) fit of the surrounding skin vertices.
-// Run: npm run landmarks   →  src/hero/landmarks.json
+// Anatomy is defined once, on the model's own first keyframe (W); the gait's keyframes (M)
+// are then followed from there.
+// Run: npm run landmarks   →  src/hero/landmarks.json, src/hero/gait.json, public/models/poses.bin
 import fs from 'node:fs';
 import { frames as W, N as NW } from './glb.mjs';
 import { rigidFit } from './rigid.mjs';
 import { rings } from './rings.mjs';
+import { gait } from '../gait/index.mjs';
+
+const M = gait.frames;
 
 const P0 = W[0];
 const pt = (f, i) => [f[i * 3], f[i * 3 + 1], f[i * 3 + 2]];
@@ -20,7 +26,7 @@ const groups = {
   tail: sel((x, y, z) => z < -86 && y > 120),
   trunk: sel((x, y, z) => !(z > 100 && y > 112) && !(z < -100 && y > 120)),
 };
-const fitGroup = ids => W.map(f => rigidFit(ids.map(i => pt(P0, i)), ids.map(i => pt(f, i))));
+const fitGroup = ids => M.map(f => rigidFit(ids.map(i => pt(P0, i)), ids.map(i => pt(f, i))));
 const groupFits = { head: fitGroup(groups.head), croup: fitGroup(groups.croup) };
 const knn = (p, K, pool) => pool.map(i => [Math.hypot(P0[i * 3] - p[0], P0[i * 3 + 1] - p[1], P0[i * 3 + 2] - p[2]), i]).sort((a, b) => a[0] - b[0]).slice(0, K).map(e => e[1]);
 
@@ -30,18 +36,18 @@ const bindKnn = (name, p, K = 12, pool = groups.trunk) => { const ids = knn(p, K
 
 // ---- limbs
 for (const [leg, r] of Object.entries(rings)) {
-  for (const k of ['bottom', 'coronet', 'fetlock', 'lo', 'hi', 'top']) out[`${leg}_${k}`] = W.map(f => cen(f, r[k]));
+  for (const k of ['bottom', 'coronet', 'fetlock', 'lo', 'hi', 'top']) out[`${leg}_${k}`] = M.map(f => cen(f, r[k]));
   // toe: rigid with the hoof capsule, defined in the keyframe where the sole is flattest on the ground
   let ref = 0, best = 1e9;
   W.forEach((f, k) => { const ys = r.bottom.map(i => f[i * 3 + 1]); const s = Math.max(...ys) - Math.min(...ys) + Math.max(0, cen(f, r.bottom)[1] - 4) * 0.5; if (s < best) { best = s; ref = k; } });
   const hoof = [...r.bottom, ...r.coronet]; const A = hoof.map(i => pt(W[ref], i)); const c = cen(W[ref], r.bottom);
-  out[`${leg}_toe`] = W.map(f => rigidFit(A, hoof.map(i => pt(f, i)))([c[0], c[1], c[2] + 8]));
+  out[`${leg}_toe`] = M.map(f => rigidFit(A, hoof.map(i => pt(f, i)))([c[0], c[1], c[2] + 8]));
   report.push(`${leg}: hoof reference frame ${ref} (flatness ${best.toFixed(2)})`);
   if (leg[1] === 'H') {
     // point of the hock: the three skin vertices of the hock that sit furthest back and highest while the limb stands
     const hock = [...r.lo, ...r.hi]; const hc = cen(W[ref], hock);
     const tip = hock.map(i => [(hc[2] - W[ref][i * 3 + 2]) + 0.6 * (W[ref][i * 3 + 1] - hc[1]), i]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(e => e[1]);
-    out[`${leg}_cal`] = W.map(f => cen(f, tip));
+    out[`${leg}_cal`] = M.map(f => cen(f, tip));
     report.push(`${leg}: point of hock from vertices ${tip.join(',')}`);
   }
 }
@@ -65,8 +71,15 @@ bindKnn('LF_piv', [9, 138, 31], 12); bindKnn('RF_piv', [-9, 138, 31], 12);
 bindGroup('pv_o', [0, 132, -62], 'croup'); bindGroup('pv_f', [0, 132, -52], 'croup'); bindGroup('pv_l', [10, 132, -62], 'croup');
 
 const names = Object.keys(out);
-const data = { frames: 15, names, points: names.map(n => out[n].flat().map(v => Math.round(v * 100) / 100)) };
+const data = { frames: M.length, names, points: names.map(n => out[n].flat().map(v => Math.round(v * 100) / 100)) };
 const outFile = new URL('../../src/hero/landmarks.json', import.meta.url);
 fs.writeFileSync(outFile, JSON.stringify(data));
 console.log(report.join('\n')); console.log(names.length, 'landmarks,', fs.statSync(outFile).size, 'bytes');
 console.log('croup rms', groupFits.croup.map(f => f.rms.toFixed(1)).join(' '));
+
+// the gait itself: cage keyframes for the site to refine and animate
+const poses = new Float32Array(M.length * NW * 3);
+M.forEach((f, k) => poses.set(f, k * NW * 3));
+fs.writeFileSync(new URL('../../public/models/poses.bin', import.meta.url), Buffer.from(poses.buffer));
+fs.writeFileSync(new URL('../../src/hero/gait.json', import.meta.url), JSON.stringify({ name: gait.name, frames: M.length, vertices: NW, period: gait.period, travel: gait.travel }) + '\n');
+console.log(`gait: ${gait.name}, ${M.length} keyframes`);

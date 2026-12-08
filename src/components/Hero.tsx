@@ -100,8 +100,8 @@ export function Hero() {
         <p className="eyebrow">Dr. Melanie de Schaetzen · Equine orthopaedics · Pre-purchase examinations</p>
         <h1 id="hero-title">See the horse <em>beneath</em> the horse.</h1>
         <p className="lede">
-          Buying a horse is a decision about years of partnership. A team veterinarian to the Belgian
-          equestrian team brings a championship eye and clear imaging to it, so you know exactly what
+          Buying a horse is a decision about years of partnership. The veterinarian of the Belgian
+          dressage team brings a championship eye and clear imaging to it, so you know exactly what
           you are looking at before you say yes.
         </p>
         <div className="hero__actions">

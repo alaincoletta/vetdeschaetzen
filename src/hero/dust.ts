@@ -13,6 +13,7 @@ export class Dust {
   private readonly state = new Float32Array(COUNT * 3)
   private next = 0
   private carry = 0
+  private readonly airborne: boolean[] = []
 
   constructor(color: THREE.Color) {
     const geometry = new THREE.BufferGeometry()
@@ -78,23 +79,34 @@ export class Dust {
     this.carry += dt * 46
     const budget = Math.floor(this.carry)
     this.carry -= budget
-    for (const sole of soles) {
-      const contact = 1 - THREE.MathUtils.smoothstep(sole.y - groundY, 3.5, 9)
-      const n = Math.round(budget * contact)
+    soles.forEach((sole, hoof) => {
+      const height = sole.y - groundY
+      let n: number
+      if (speed > 0) {
+        // travelling: a hoof on the ground keeps throwing sand behind it
+        n = Math.round(budget * (1 - THREE.MathUtils.smoothstep(height, 3.5, 9)))
+      } else {
+        // on the spot: one small puff as each hoof is set down
+        const landed = this.airborne[hoof] && height < 4.5
+        if (height > 7) this.airborne[hoof] = true
+        if (landed) this.airborne[hoof] = false
+        n = landed ? 7 : 0
+      }
+      const kick = speed > 0 ? 1 : 0.45
       for (let k = 0; k < n; k++) {
         const i = this.next
         this.next = (this.next + 1) % COUNT
         p[i * 3] = sole.x + (Math.random() - 0.5) * 9
         p[i * 3 + 1] = groundY + 1 + Math.random() * 3
         p[i * 3 + 2] = sole.z - 2 - Math.random() * 8
-        v[i * 3] = (Math.random() - 0.5) * 34
-        v[i * 3 + 1] = 16 + Math.random() * 42
-        v[i * 3 + 2] = -speed * (0.15 + Math.random() * 0.35)
+        v[i * 3] = (Math.random() - 0.5) * 34 * kick
+        v[i * 3 + 1] = (16 + Math.random() * 42) * kick
+        v[i * 3 + 2] = speed > 0 ? -speed * (0.15 + Math.random() * 0.35) : (Math.random() - 0.5) * 22
         s[i * 3] = 0
         s[i * 3 + 1] = 16 + Math.random() * 22
         s[i * 3 + 2] = 0.16 + Math.random() * 0.2
       }
-    }
+    })
     const g = this.points.geometry
     g.attributes.position.needsUpdate = true
     g.attributes.state.needsUpdate = true

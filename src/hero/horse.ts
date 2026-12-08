@@ -1,20 +1,21 @@
 // Turns the faceted source model into a smooth, continuous animal.
 //
-// The source mesh is a 494-vertex cage with 15 morph-target keyframes. Here it is
-// welded and refined with Loop subdivision; because subdivision is linear, one
-// sparse operator built from the topology is applied to every keyframe, so the
-// refined horse gallops exactly as the original did. The operator is made
+// The source mesh is a faceted 494-vertex cage. Here it is welded and refined with
+// Loop subdivision; because subdivision is linear, one sparse operator built from
+// the topology is applied to every keyframe of the gait (cage poses authored in
+// tools/gait), so the refined horse moves exactly as the cage does. The operator is made
 // *interpolating*: the cage is pre-inflated until the smooth surface passes back
 // through the original vertices, which keeps the horse's volume and silhouette
 // (plain subdivision would starve the limbs) and keeps the skeleton fitted inside.
 import * as THREE from 'three'
-import coat from './coat.json'
+import coatMasks from './coat.json'
 
-const COAT = {
-  body: new THREE.Color('#5c2f17'),
-  points: new THREE.Color('#17100d'),
-  hoof: new THREE.Color('#2b2622'),
+const COATS = {
+  bay: { body: '#5c2f17', points: '#17100d', hoof: '#2b2622', sheen: '#b98a5e', sheenAmount: 0.45, roughness: 0.6 },
+  // a black coat has almost no colour of its own: it is drawn by what it reflects
+  black: { body: '#0b0a09', points: '#080706', hoof: '#191614', sheen: '#6f7c8a', sheenAmount: 0.55, roughness: 0.44 },
 }
+export type Coat = keyof typeof COATS
 
 interface Operator {
   /** CSR rows: refined vertex → weighted cage vertices */
@@ -112,7 +113,7 @@ function interpolating(op: Operator, target: Float32Array, strength: number): Fl
   return cage
 }
 
-function vertexNormals(position: Float32Array, tris: Uint32Array): Float32Array {
+export function vertexNormals(position: Float32Array, tris: ArrayLike<number>): Float32Array {
   const normal = new Float32Array(position.length)
   for (let t = 0; t < tris.length; t += 3) {
     const a = tris[t] * 3, b = tris[t + 1] * 3, c = tris[t + 2] * 3
@@ -129,13 +130,15 @@ function vertexNormals(position: Float32Array, tris: Uint32Array): Float32Array 
 }
 
 /**
- * @param source  geometry of Horse.glb (relative morph targets, vertex colours)
+ * @param source  geometry of Horse.glb (topology and vertex colours; its own gallop is not used)
+ * @param poses   the gait: `count` keyframes of welded cage positions, back to back
+ * @param coat    which colours to paint
  * @param levels  subdivision levels: each multiplies the triangle count by four
  */
-export function refineHorse(source: THREE.BufferGeometry, levels = 2): THREE.BufferGeometry {
+export function refineHorse(source: THREE.BufferGeometry, poses: Float32Array, count: number, coat: Coat, levels = 2): THREE.BufferGeometry {
+  const COAT = { body: new THREE.Color(COATS[coat].body), points: new THREE.Color(COATS[coat].points), hoof: new THREE.Color(COATS[coat].hoof) }
   const base = source.attributes.position.array as Float32Array
   const sourceColour = source.attributes.color
-  const targets = (source.morphAttributes.position ?? []).map(a => a.array as Float32Array)
   const sourceIndex = source.index!.array
 
   // weld: the file splits vertices along colour seams
@@ -161,9 +164,9 @@ export function refineHorse(source: THREE.BufferGeometry, levels = 2): THREE.Buf
   for (let w = 0; w < n; w++) for (let c = 0; c < 3; c++) cageColour[w * 3 + c] /= share[w]
 
   const op = buildOperator(n, cageTris, levels)
-  const frames = targets.map(target => {
-    const pose = new Float32Array(n * 3)
-    for (let w = 0; w < n; w++) for (let c = 0; c < 3; c++) pose[w * 3 + c] = base[first[w] * 3 + c] + target[first[w] * 3 + c]
+  if (poses.length !== count * n * 3) throw new Error(`gait has ${poses.length / 3 / count} vertices per keyframe, the model has ${n}`)
+  const frames = Array.from({ length: count }, (_, k) => {
+    const pose = poses.subarray(k * n * 3, (k + 1) * n * 3)
     const position = apply(op, interpolating(op, pose, 0.9), 3)
     return { position, normal: vertexNormals(position, op.triangles) }
   })
@@ -172,16 +175,19 @@ export function refineHorse(source: THREE.BufferGeometry, levels = 2): THREE.Buf
   geometry.setIndex(new THREE.BufferAttribute(op.triangles, 1))
   geometry.setAttribute('position', new THREE.BufferAttribute(frames[0].position, 3))
   geometry.setAttribute('normal', new THREE.BufferAttribute(frames[0].normal, 3))
-  // the rest pose doubles as a stable domain for the coat's procedural detail
-  geometry.setAttribute('rest', new THREE.BufferAttribute(Float32Array.from(frames[0].position), 3))
+  // The model's own first keyframe, refined: one pose that is the same whatever the gait. It is the
+  // domain of the coat's procedural detail, and where anatomy is looked up (see mane.ts).
+  const canonical = new Float32Array(n * 3)
+  for (let w = 0; w < n; w++) for (let c = 0; c < 3; c++) canonical[w * 3 + c] = base[first[w] * 3 + c]
+  geometry.setAttribute('rest', new THREE.BufferAttribute(apply(op, interpolating(op, canonical, 0.9), 3), 3))
 
   // Paint a bay: the source colours say where mane, tail and muzzle are; coat.json says how far
   // up each limb a vertex sits and which ones are hoof. Masks are refined like any other attribute.
   const masks = new Float32Array(n * 3) // dark hair, limb height, hoof
   for (let w = 0; w < n; w++) {
     masks[w * 3] = 1 - THREE.MathUtils.smoothstep(darkest[w], 0.04, 0.11)
-    masks[w * 3 + 1] = coat.limb[w]
-    masks[w * 3 + 2] = coat.hoof[w]
+    masks[w * 3 + 1] = coatMasks.limb[w]
+    masks[w * 3 + 2] = coatMasks.hoof[w]
   }
   const refinedMasks = apply(op, masks, 3)
   const colour = new Float32Array(op.count * 3), gloss = new Float32Array(op.count)
@@ -212,16 +218,17 @@ export function refineHorse(source: THREE.BufferGeometry, levels = 2): THREE.Buf
  * broken up by fine procedural grain so the coat never reads as a single flat paint.
  * Hooves (the `gloss` attribute) are harder and shinier.
  */
-export function coatMaterial(environment: THREE.Texture): THREE.MeshPhysicalMaterial {
+export function coatMaterial(environment: THREE.Texture, coat: Coat): THREE.MeshPhysicalMaterial {
+  const look = COATS[coat]
   const material = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
     envMap: environment,
-    envMapIntensity: 1.2,
-    roughness: 0.6,
+    envMapIntensity: coat === 'black' ? 0.9 : 1.2,
+    roughness: look.roughness,
     metalness: 0,
-    sheen: 0.45,
+    sheen: look.sheenAmount,
     sheenRoughness: 0.45,
-    sheenColor: new THREE.Color('#b98a5e'),
+    sheenColor: new THREE.Color(look.sheen),
   })
   material.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader

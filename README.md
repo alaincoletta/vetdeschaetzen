@@ -3,9 +3,10 @@
 Single-page site for an equine orthopaedic veterinarian specialising in pre-purchase
 examinations. Vite + React + TypeScript, with a three.js hero.
 
-The banner is a horse at the gallop. Move the pointer over it and the cursor becomes a
-hand-held X-ray plate: wherever the plate overlaps the horse, it shows the skeleton
-underneath, moving with the animal. Click to hold an exposure for a moment.
+The banner is a black horse in piaffe in a dressage arena. Move the pointer over it and
+the cursor becomes a hand-held X-ray plate: wherever the plate overlaps the horse, it
+shows the skeleton underneath, moving with the animal. Click to hold an exposure for a
+moment.
 
 ```sh
 npm install
@@ -17,21 +18,32 @@ npm run lint
 ## How the hero works
 
 **The horse** starts as `public/models/Horse.glb` from the three.js examples: a faceted
-494-vertex mesh with 15 morph-target keyframes and no rig. `src/hero/horse.ts` welds it
-and refines it with interpolating Loop subdivision (one sparse operator applied to every
-keyframe, so the smooth horse gallops exactly as the original did, at the same volume),
-paints a bay coat with black points and horn-coloured hooves, and shades it as short hair
-under image-based light baked from the scene's own sky. `src/hero/mane.ts` adds the mane
-the model never had, fitted to the neck by ray casting; the eyes ride the skull. Keyframes
-are blended with a Catmull–Rom cubic rather than linearly, which removes the stutter of a
-15-pose cycle. The horse gallops on the spot while the sand, the rail and the treeline
-slide past at the speed its hooves imply (`src/hero/world.ts`, `src/hero/dust.ts`).
+494-vertex mesh that can only gallop (15 morph-target keyframes, no rig).
+`src/hero/horse.ts` welds it and refines it with interpolating Loop subdivision (one
+sparse operator applied to every keyframe, so the smooth horse moves exactly as the cage
+does, at the same volume), paints the coat (black, or bay with black points) and shades
+it as short hair under image-based light baked from the scene's own sky.
+`src/hero/mane.ts` adds the mane the model never had, fitted to the neck by ray casting;
+the eyes ride the skull. Keyframes are blended with a Catmull–Rom cubic rather than
+linearly, which removes the stutter of a short cycle.
+
+**The piaffe** is authored in `tools/gait/piaffe.mjs` out of the gallop itself, since a
+gallop already contains every limb position a piaffe needs. The trunk of one keyframe is
+held still; each leg is transplanted from the keyframes where it stands under the body and
+where it is lifted and flexed, carried by the rigid motion of the part of the trunk it
+hangs from; between the two it is interpolated joint by joint so bones keep their length;
+the right legs borrow the left legs' motion, mirrored, because a gallop is not symmetrical.
+Diagonal pairs alternate, the body is levelled on its planted hooves, and the poll, the
+tail and a little spring in the fetlocks are added on top. `npm run landmarks` writes the
+result to `public/models/poses.bin`; `GAIT=gallop npm run landmarks` brings the gallop
+back (the horse then travels, the mane streams and the arena becomes a gallop with a far
+rail: `src/hero/world.ts`, `src/hero/dust.ts`).
 
 **The skeleton** cannot come from the model, so it is recovered from the skin
 (`tools/landmarks/`): limb joints are the centroids of the edge rings that encircle each
 limb, trunk points are anatomical positions carried along by a rigid fit of the nearby
-skin. `npm run landmarks` writes those per-keyframe positions to
-`src/hero/landmarks.json` (and the coat masks to `src/hero/coat.json`). At runtime
+skin, for whichever gait is being built. `npm run landmarks` writes those per-keyframe
+positions to `src/hero/landmarks.json` (and the coat masks to `src/hero/coat.json`). At runtime
 `src/hero/skeleton.ts` blends them exactly as the skin is blended and re-seats ~90 procedurally modelled bones (`src/hero/bones.ts`)
 every frame — shoulder, stifle and the whole vertebral column are solved, not keyframed.
 
@@ -50,7 +62,7 @@ is centred on, and returns to its dock over the text and navigation.
 
 Behaviour worth knowing:
 
-- `prefers-reduced-motion` freezes the gallop; the plate still follows the pointer.
+- `prefers-reduced-motion` freezes the horse; the plate still follows the pointer.
 - Rendering pauses when the hero is off screen or the tab is hidden.
 - three.js is loaded lazily after the copy has painted; without WebGL 2 the hero falls
   back to a still gradient.

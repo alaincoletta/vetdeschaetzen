@@ -33,7 +33,8 @@ public source · ✎ my wording or inference, to be confirmed by Melanie.
 | Named among the team veterinarians when the Belgian teams qualified for Paris (September 2023) | ✔ | [5] |
 | Olympic Games, Paris 2024 | ◐ | you |
 | Aachen (written as "World Championships · Aachen 2026") | ◐ ✎ | you; see note 2 |
-| In 2026 she is the veterinarian of the Belgian **dressage** team; she follows the squad's monthly winter training days in Ternat | ✔ | [3] [4] |
+| She is the veterinarian of the Belgian **dressage** team; she follows the squad's monthly winter training days in Ternat | ✔ | [3] [4] |
+| She often covers for the jumping, youth and young-rider teams | ◐ | you |
 
 ## Quote on record
 
@@ -58,10 +59,10 @@ The one-pager uses my English translation of the last sentence. ✎
    grouped all three as World Championships and read Aachen as the 2026 edition. If you
    meant the annual CHIO Aachen, the line needs changing in `src/content.ts`, the
    one-pager and `post-record.jpg`.
-3. **Which team.** The copy says "Belgian equestrian team", as VetPD does. *So Horse*
-   (2026) is specific: she is the dressage team's veterinarian, Frederik Bruyninx has
-   show jumping and Jef Desmedt eventing. Use "Belgian dressage team" wherever precision
-   matters.
+3. **The horse on the site** is a black horse in piaffe, made with Zonik Plus in mind
+   (Justin Verboomen's black Hanoverian stallion, double European champion at Le Crozet
+   in 2025 [9]). The site does not name him and gives the horse no markings. Naming him,
+   or making the likeness closer, is a question for his rider and owner first.
 4. **US licences.** Maryland and Florida come from you. Both states publish a licence
    look-up (the Maryland State Board of Veterinary Medical Examiners and Florida's DBPR);
    I did not check them. VetPD's biography also mentions Canada, which the copy leaves out.
@@ -84,3 +85,4 @@ The one-pager uses my English translation of the last sentence. ✎
 6. ZoomInfo company listing (names www.vetdeschaetzen.com) — https://zoominfo.com/c/dierenartsenpraktijk-dr-melanie-de-schaetzen-van-brienen/1341044116
 7. Golden Pages — https://goldenpages.be/company/Borgloon/L11462452/de+Schaetzen+Melanie
 8. LinkedIn — https://linkedin.com/in/melanie-de-schaetzen-748b4789
+9. *So Horse*, "Zonik Plus, les pourcentages stratosphériques", 3 September 2025 — https://www.sohorse.eu/news/2025/09/03/zonik-plus-les-pourcentages-stratospheriques/

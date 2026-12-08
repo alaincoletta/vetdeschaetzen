@@ -51,7 +51,8 @@ export function Sections() {
           <p>
             Melanie graduated from the University of Liège in 2005, trained at the Royal Veterinary College in
             London and practised in Cheshire before opening her own practice in Belgium in 2010. Since 2015 she
-            has been a team veterinarian to the Belgian equestrian team.
+            has been with the Belgian national teams: she is the veterinarian of the dressage team and often
+            covers for the jumping, youth and young-rider teams.
           </p>
           <p>
             She also holds the US veterinary equivalence, with licences in Maryland and Florida, and works

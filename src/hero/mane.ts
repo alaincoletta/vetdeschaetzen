@@ -6,12 +6,12 @@
 // rays onto the skin in the rest pose, then carried through every keyframe in the crest's
 // own moving frame, so it rides the neck exactly. Strands come from an alpha texture.
 import * as THREE from 'three'
+import { vertexNormals } from './horse'
 
 const STATIONS = 30
 const ROWS = 6
-const SWEEP = 0.6 // how far the hair is blown back along the crest, relative to how far it hangs
 
-function strandTexture(): THREE.CanvasTexture {
+function strandTexture(warm: boolean): THREE.CanvasTexture {
   const w = 512, h = 128
   const canvas = document.createElement('canvas')
   canvas.width = w; canvas.height = h
@@ -25,7 +25,7 @@ function strandTexture(): THREE.CanvasTexture {
   for (let i = 0; i < 150; i++) {
     const x = rand() * w, width = 5 + rand() * 12, length = h * (0.62 + rand() * 0.38)
     const tone = 12 + rand() * 22
-    ctx.strokeStyle = `rgb(${tone + 6}, ${tone * 0.74 + 2}, ${tone * 0.6})`
+    ctx.strokeStyle = warm ? `rgb(${tone + 6}, ${tone * 0.74 + 2}, ${tone * 0.6})` : `rgb(${tone * 0.8}, ${tone * 0.8}, ${tone * 0.84})`
     ctx.lineWidth = width
     ctx.beginPath()
     ctx.moveTo(x, 0)
@@ -47,11 +47,19 @@ export interface Mane {
   dispose(): void
 }
 
-export function buildMane(horse: THREE.BufferGeometry, environment: THREE.Texture): Mane {
-  const rest = horse.attributes.position.array as Float32Array
-  const normal = horse.attributes.normal.array as Float32Array
+/**
+ * @param flowing  true for a mane streaming at speed; false for the short, neat mane of a dressage horse
+ * @param warm     brown lights in the hair (a bay) rather than neutral ones (a black)
+ */
+export function buildMane(horse: THREE.BufferGeometry, environment: THREE.Texture, flowing: boolean, warm: boolean): Mane {
+  // how far the hair is blown back along the crest, relative to how far it hangs
+  const SWEEP = flowing ? 0.6 : 0.12
+  const scale = flowing ? 1 : 0.5
+  const rest = horse.attributes.position.array as Float32Array // first keyframe of the gait
+  const canon = horse.attributes.rest.array as Float32Array    // the pose anatomy is defined in
   const deltas = (horse.morphAttributes.position ?? []).map(a => a.array as Float32Array)
   const tris = horse.index!.array
+  const normal = vertexNormals(canon, tris)
   const frameCount = deltas.length
   const vertex = (frame: number, v: number, out: THREE.Vector3) =>
     out.set(rest[v * 3] + deltas[frame][v * 3], rest[v * 3 + 1] + deltas[frame][v * 3 + 1], rest[v * 3 + 2] + deltas[frame][v * 3 + 2])
@@ -59,11 +67,11 @@ export function buildMane(horse: THREE.BufferGeometry, environment: THREE.Textur
   // crest: mid-line vertices on top of the neck, poll → withers. The mesh's mid-line zig-zags
   // by a unit or two, so each crest point is the average of its neighbours, pulled onto x = 0.
   const ridge: number[] = []
-  for (let v = 0; v < rest.length / 3; v++) {
-    const x = rest[v * 3], y = rest[v * 3 + 1], z = rest[v * 3 + 2]
+  for (let v = 0; v < canon.length / 3; v++) {
+    const x = canon[v * 3], y = canon[v * 3 + 1], z = canon[v * 3 + 2]
     if (Math.abs(x) < 2.6 && normal[v * 3 + 1] > 0.2 && y > 125 && z > 27 && z < 104) ridge.push(v)
   }
-  ridge.sort((a, b) => rest[b * 3 + 2] - rest[a * 3 + 2])
+  ridge.sort((a, b) => canon[b * 3 + 2] - canon[a * 3 + 2])
   const CREST = 16
   const crest = Array.from({ length: CREST }, (_, i) => i)
   const scratch = new THREE.Vector3()
@@ -87,7 +95,7 @@ export function buildMane(horse: THREE.BufferGeometry, environment: THREE.Textur
     while (seg < crest.length - 1 && cumulative[seg] < d) seg++
     return { seg, t: (d - cumulative[seg - 1]) / (cumulative[seg] - cumulative[seg - 1]) }
   })
-  const lengthAt = (s: number) => THREE.MathUtils.lerp(9, 24, THREE.MathUtils.smoothstep(s, 0, 0.3)) * (1 - 0.45 * THREE.MathUtils.smoothstep(s, 0.75, 1))
+  const lengthAt = (s: number) => scale * THREE.MathUtils.lerp(9, 24, THREE.MathUtils.smoothstep(s, 0, 0.3)) * (1 - 0.45 * THREE.MathUtils.smoothstep(s, 0.75, 1))
 
   // crest frame at a station: origin, tangent towards the withers, and the direction the hair lies in
   const origin = new THREE.Vector3(), tangent = new THREE.Vector3(), hair = new THREE.Vector3()
@@ -164,7 +172,7 @@ export function buildMane(horse: THREE.BufferGeometry, environment: THREE.Textur
   })
   geometry.morphTargetsRelative = true
 
-  const map = strandTexture()
+  const map = strandTexture(warm)
   const phase = { value: 0 }
   const material = new THREE.MeshStandardMaterial({
     map, alphaTest: 0.5, side: THREE.DoubleSide,
@@ -177,7 +185,7 @@ export function buildMane(horse: THREE.BufferGeometry, environment: THREE.Textur
       .replace('#include <morphtarget_vertex>', /* glsl */ `#include <morphtarget_vertex>
         float lift = uv.y * uv.y * (0.55 + 0.45 * sin(uv.x * 9.0));
         float wave = sin(6.2831853 * (2.0 * uPhase - uv.x * 0.9));
-        transformed += vec3(1.5 + 1.1 * wave, 1.2 * wave, -0.8 * wave) * lift;`)
+        transformed += vec3(1.5 + 1.1 * wave, 1.2 * wave, -0.8 * wave) * lift * ${flowing ? '1.0' : '0.3'};`)
   }
 
   const mesh = new THREE.Mesh(geometry, material)

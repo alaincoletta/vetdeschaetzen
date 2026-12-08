@@ -2,6 +2,7 @@
 // hand-held detector plate that follows the pointer and shows the skeleton.
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import gait from './gait.json'
 import { coatMaterial, refineHorse } from './horse'
 import { buildMane, type Mane } from './mane'
 import { strideBlend } from './landmarks'
@@ -10,10 +11,13 @@ import { Radiograph } from './xray'
 import { Dust } from './dust'
 import { PALETTE, World } from './world'
 
-/** Seconds per stride. A real gallop is about twice as fast; this is slowed enough to read the limbs. */
-const STRIDE_TIME = 1.08
+/** Seconds per stride of the gait the horse performs (authored in tools/gait). */
+const STRIDE_TIME = gait.period
 /** Ground covered per stride, measured from the hooves' stance phase (model units ≈ cm). */
-const STRIDE_LENGTH = 395
+const STRIDE_LENGTH = gait.travel
+/** A horse that stays on the spot is in a dressage arena, groomed for it; one that travels is out on the gallops. */
+const ON_THE_SPOT = gait.travel === 0
+const COAT = 'black' as const
 const GROUND_Y = -2.5
 const HOLD_TIME = 2.4
 const FOV = 26
@@ -92,7 +96,7 @@ export class HeroEngine {
     this.renderer.toneMapping = THREE.NeutralToneMapping
     this.renderer.toneMappingExposure = 1.0
 
-    this.world = new World(this.scene, GROUND_Y)
+    this.world = new World(this.scene, GROUND_Y, ON_THE_SPOT)
     this.environment = this.world.bake(this.renderer)
     this.skeleton = new Skeleton(this.radiograph.bone)
     this.radiograph.scene.add(this.skeleton.root)
@@ -110,12 +114,16 @@ export class HeroEngine {
     }
     this.eyes.matrixAutoUpdate = false
 
-    new GLTFLoader().load(`${import.meta.env.BASE_URL}models/Horse.glb`, gltf => {
+    const models = `${import.meta.env.BASE_URL}models/`
+    Promise.all([
+      new GLTFLoader().loadAsync(`${models}Horse.glb`),
+      fetch(`${models}poses.bin`).then(response => response.arrayBuffer()),
+    ]).then(([gltf, poses]) => {
       if (this.disposed) return
       const source = (gltf.scene.children[0] as THREE.Mesh).geometry
-      const geometry = refineHorse(source)
+      const geometry = refineHorse(source, new Float32Array(poses), gait.frames, COAT)
       source.dispose()
-      const horse = new THREE.Mesh(geometry, coatMaterial(this.environment))
+      const horse = new THREE.Mesh(geometry, coatMaterial(this.environment, COAT))
       horse.castShadow = true
       horse.receiveShadow = true
       horse.frustumCulled = false
@@ -125,7 +133,7 @@ export class HeroEngine {
       tissue.morphTargetInfluences = horse.morphTargetInfluences
       tissue.frustumCulled = false
       this.radiograph.scene.add(tissue)
-      this.mane = buildMane(geometry, this.environment)
+      this.mane = buildMane(geometry, this.environment, !ON_THE_SPOT, COAT !== 'black')
       this.mane.mesh.morphTargetInfluences = horse.morphTargetInfluences
       this.scene.add(this.mane.mesh, this.eyes)
       this.horse = horse
@@ -202,9 +210,11 @@ export class HeroEngine {
     const wide = THREE.MathUtils.smoothstep(aspect, 0.75, 1.6)
     const tan = Math.tan((FOV * Math.PI) / 360)
     const span = THREE.MathUtils.lerp(0.98, 0.5, wide)
-    const distance = Math.max(340 / (span * 2 * tan * aspect), 215 / (0.56 * 2 * tan))
+    // a horse on the spot is shorter than one at full stretch, and can be framed closer
+    const length = ON_THE_SPOT ? 285 : 340
+    const distance = Math.max(length / (span * 2 * tan * aspect), 215 / (0.56 * 2 * tan))
     const yaw = 0.2
-    const target = new THREE.Vector3(0, 84, -18)
+    const target = new THREE.Vector3(0, 84, ON_THE_SPOT ? 6 : -18)
     this.camera.aspect = aspect
     this.camera.position.set(target.x + Math.cos(yaw) * distance, 58, target.z + Math.sin(yaw) * distance)
     this.camera.lookAt(target)

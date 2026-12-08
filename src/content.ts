@@ -4,13 +4,13 @@
 export const vet = {
   name: 'Dr. Melanie de Schaetzen',
   credentials: 'DVM',
-  role: 'Team veterinarian, Belgian equestrian team',
+  role: 'Team veterinarian, Belgian dressage team',
 }
 
 export const record: { label: string; value: string }[] = [
   { label: 'Olympic Games', value: 'Tokyo 2020 · Paris 2024' },
   { label: 'World Championships', value: 'Tryon 2018 · Herning 2022 · Aachen 2026' },
-  { label: 'Belgian equestrian team', value: 'Team veterinarian since 2015' },
+  { label: 'Belgian national teams', value: 'Dressage team veterinarian · with the teams since 2015' },
   { label: 'United States', value: 'Licensed in Maryland and Florida' },
   { label: 'Own practice', value: 'Since 2010, for pre-purchase examinations and orthopaedics' },
 ]

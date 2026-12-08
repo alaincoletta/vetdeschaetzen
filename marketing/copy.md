@@ -12,7 +12,7 @@ horses, and tells them plainly what she sees.
 
 Four things to say, in this order:
 
-1. **Championship standard.** Team veterinarian to the Belgian equestrian team since 2015: Olympic Games, World Championships.
+1. **Championship standard.** With the Belgian national teams since 2015, veterinarian of the dressage team: Olympic Games, World Championships.
 2. **One subject, done properly.** A practice built since 2010 around pre-purchase examinations and orthopaedics for sport horses.
 3. **Both sides of the Atlantic.** Trained in Liège and London, holds the US equivalence with licences in Maryland and Florida, works for European and transatlantic buyers.
 4. **Her peers ask her.** She teaches the pre-purchase examination to other veterinarians.
@@ -32,31 +32,31 @@ Français : *Voir le cheval dans le cheval.* · *Connaître le cheval avant de l
 
 **One line**
 
-Dr. Melanie de Schaetzen is an equine veterinarian specialising in pre-purchase examinations and orthopaedics for sport horses, and a team veterinarian to the Belgian equestrian team.
+Dr. Melanie de Schaetzen is an equine veterinarian specialising in pre-purchase examinations and orthopaedics for sport horses, and the veterinarian of the Belgian dressage team.
 
 **Short (70 words)**
 
-Dr. Melanie de Schaetzen, DVM, runs an equine practice in Belgium dedicated to pre-purchase examinations and orthopaedics for sport horses, for buyers in Europe and North America. She is also licensed in the United States (Maryland and Florida). A team veterinarian to the Belgian equestrian team since 2015, she has accompanied Belgian horses to the Olympic Games in Tokyo and Paris and to World Championships in Tryon, Herning and Aachen.
+Dr. Melanie de Schaetzen, DVM, runs an equine practice in Belgium dedicated to pre-purchase examinations and orthopaedics for sport horses, for buyers in Europe and North America. She is also licensed in the United States (Maryland and Florida). Veterinarian of the Belgian dressage team and with the national teams since 2015, she has accompanied Belgian horses to the Olympic Games in Tokyo and Paris and to World Championships in Tryon, Herning and Aachen.
 
-**Full (170 words)**
+**Full (190 words)**
 
 Dr. Melanie de Schaetzen graduated as Doctor of Veterinary Medicine from the University of Liège in 2005 and completed an equine internship at the Royal Veterinary College in London, where she also passed the North American Veterinary Licensing Examination. After several years in equine practice in Cheshire, UK, she opened her own practice in Belgium in 2010. It is dedicated to pre-purchase examinations and orthopaedics for sport horses, for local owners and for buyers across the Atlantic. A dual Belgian and US citizen, she holds the US veterinary equivalence and is licensed in Maryland and Florida.
 
-Since 2015 Melanie has been a team veterinarian to the Belgian equestrian team, which she has accompanied to CSI and CDI competitions, the World Equestrian Games in Tryon (2018), the Olympic Games in Tokyo (2020) and Paris (2024), and the World Championships in Herning (2022) and Aachen (2026).
+Since 2015 Melanie has been a team veterinarian for the Belgian equestrian federation. She is the veterinarian of the dressage team and often covers for the jumping, youth and young-rider teams. She has accompanied the Belgian horses to CDI and CSI competitions, the World Equestrian Games in Tryon (2018), the Olympic Games in Tokyo (2020) and Paris (2024), and the World Championships in Herning (2022) and Aachen (2026).
 
 She is a regular panellist for VetPD, where she teaches other veterinarians about the pre-purchase examination, the international transport of sport horses, subclinical laminitis and ethics in equestrian sport.
 
 **Nederlands (kort)**
 
-Dr. Melanie de Schaetzen is paardendierenarts met een eigen praktijk in België, gespecialiseerd in aankoopkeuringen en orthopedie bij sportpaarden, voor kopers in Europa en Noord-Amerika. Ze heeft ook de Amerikaanse gelijkwaardigheid, met een licentie in Maryland en Florida. Sinds 2015 is ze teamdierenarts van de Belgische paardensportploeg. Ze begeleidde de Belgische paarden op de Olympische Spelen van Tokio en Parijs en op de wereldkampioenschappen in Tryon, Herning en Aken.
+Dr. Melanie de Schaetzen is paardendierenarts met een eigen praktijk in België, gespecialiseerd in aankoopkeuringen en orthopedie bij sportpaarden, voor kopers in Europa en Noord-Amerika. Ze heeft ook de Amerikaanse gelijkwaardigheid, met een licentie in Maryland en Florida. Sinds 2015 werkt ze voor de Belgische nationale ploegen: ze is teamdierenarts van de dressuurploeg en springt geregeld in bij de springruiters, de jeugd en de young riders. Ze begeleidde de Belgische paarden op de Olympische Spelen van Tokio en Parijs en op de wereldkampioenschappen in Tryon, Herning en Aken.
 
 **Français (court)**
 
-La Dre Mélanie de Schaetzen est vétérinaire équine. Son cabinet, en Belgique, est consacré aux visites d'achat et à l'orthopédie du cheval de sport, pour des acheteurs européens et nord-américains. Titulaire de l'équivalence américaine, elle est également habilitée à exercer dans le Maryland et en Floride. Vétérinaire de l'équipe belge de sports équestres depuis 2015, elle a accompagné les chevaux belges aux Jeux olympiques de Tokyo et de Paris ainsi qu'aux championnats du monde de Tryon, Herning et Aix-la-Chapelle.
+La Dre Mélanie de Schaetzen est vétérinaire équine. Son cabinet, en Belgique, est consacré aux visites d'achat et à l'orthopédie du cheval de sport, pour des acheteurs européens et nord-américains. Titulaire de l'équivalence américaine, elle est également habilitée à exercer dans le Maryland et en Floride. Au service des équipes nationales belges depuis 2015, elle est la vétérinaire de l'équipe de dressage et remplace régulièrement ses confrères auprès des équipes de saut d'obstacles, des jeunes et des jeunes cavaliers. Elle a accompagné les chevaux belges aux Jeux olympiques de Tokyo et de Paris ainsi qu'aux championnats du monde de Tryon, Herning et Aix-la-Chapelle.
 
 ## Introducing her as a speaker
 
-Our next speaker has spent more than a decade with the Belgian equestrian team, at two Olympic Games and three World Championships. The rest of the year she does one thing in her own practice: she examines sport horses before they are bought, for clients in Europe and across the Atlantic. She trained in Liège and at the Royal Veterinary College in London, is licensed in Maryland and Florida as well as in Belgium, and regularly teaches the pre-purchase examination to other veterinarians. Please welcome Dr. Melanie de Schaetzen.
+Our next speaker has spent more than a decade with the Belgian national teams, today as veterinarian of the dressage team, at two Olympic Games and three World Championships. The rest of the year she does one thing in her own practice: she examines sport horses before they are bought, for clients in Europe and across the Atlantic. She trained in Liège and at the Royal Veterinary College in London, is licensed in Maryland and Florida as well as in Belgium, and regularly teaches the pre-purchase examination to other veterinarians. Please welcome Dr. Melanie de Schaetzen.
 
 ## Posts
 
@@ -88,4 +88,4 @@ I sat on VetPD's panel on exactly these differences. The short version: agree wh
 
 ## About the practice (boilerplate)
 
-Vet De Schaetzen is the equine practice of Dr. Melanie de Schaetzen, DVM, founded in Belgium in 2010. It is dedicated to pre-purchase examinations and orthopaedics for sport horses and works for owners and buyers in Europe and North America. Dr. de Schaetzen is also licensed in the United States (Maryland and Florida) and has been a team veterinarian to the Belgian equestrian team since 2015. www.vetdeschaetzen.com
+Vet De Schaetzen is the equine practice of Dr. Melanie de Schaetzen, DVM, founded in Belgium in 2010. It is dedicated to pre-purchase examinations and orthopaedics for sport horses and works for owners and buyers in Europe and North America. Dr. de Schaetzen is also licensed in the United States (Maryland and Florida) and has been with the Belgian national teams since 2015, as veterinarian of the dressage team. www.vetdeschaetzen.com

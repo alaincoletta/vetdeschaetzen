@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "landmarks": "node tools/landmarks/build.mjs && node tools/landmarks/coat.mjs",
     "check:bones": "node tools/check-inside.mjs",
-    "check:hero": "node tools/smoke.mjs"
+    "check:hero": "node tools/smoke.mjs",
+    "marketing": "node tools/marketing.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.1",

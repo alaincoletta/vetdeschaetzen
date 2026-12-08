@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Dr. Melanie de Schaetzen, DVM — profile</title>
+<!-- Printed to marketing/one-pager.pdf by `npm run marketing`. Opens in any browser as is. -->
+<style>
+  @font-face { font-family: 'Fraunces'; src: url('../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2') format('woff2-variations'); font-weight: 100 900; font-style: normal; }
+  @font-face { font-family: 'Fraunces'; src: url('../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-opsz-italic.woff2') format('woff2-variations'); font-weight: 100 900; font-style: italic; }
+  @font-face { font-family: 'Instrument Sans'; src: url('../node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2') format('woff2-variations'); font-weight: 400 700; }
+  @page { size: A4; margin: 0; }
+  :root { --ink: #17232b; --paper: #f8f1e6; --deep: #1f5d77; --line: rgb(23 35 43 / 0.16); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { width: 210mm; height: 297mm; overflow: hidden; background: var(--paper); color: var(--ink); font: 9.6pt/1.5 'Instrument Sans', system-ui, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  header { position: relative; height: 80mm; background: url('visuals/one-pager-header.jpg') center / cover no-repeat #cfdfe8; }
+  header::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(248 241 230 / 0.86) 0%, rgb(248 241 230 / 0.6) 34%, rgb(248 241 230 / 0) 50%); }
+  .title { position: absolute; z-index: 1; left: 16mm; bottom: 10mm; width: 92mm; }
+  .k { margin: 0; font-size: 7pt; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.8; }
+  h1 { margin: 2.5mm 0 3mm; font: 440 25pt/1.02 'Fraunces', serif; font-variation-settings: 'opsz' 144; letter-spacing: -0.025em; }
+  h1 small { font-size: 12pt; letter-spacing: 0.02em; opacity: 0.7; white-space: nowrap; }
+  .title p:last-child { margin: 0; font-size: 10.5pt; line-height: 1.42; }
+  main { display: grid; grid-template-columns: 1.08fr 1fr; gap: 11mm; padding: 9mm 16mm 0; }
+  h2 { margin: 0 0 2.6mm; font: 600 7pt/1.2 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: 0.15em; text-transform: uppercase; color: var(--deep); }
+  section + section { margin-top: 6.5mm; }
+  p { margin: 0 0 2.2mm; }
+  ul, ol, dl { margin: 0; padding: 0; list-style: none; }
+  .rows > * { padding: 2.2mm 0; border-top: 0.3mm solid var(--line); }
+  .rows > :last-child { border-bottom: 0.3mm solid var(--line); }
+  dt { font-size: 7pt; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.66; }
+  dd { margin: 0.4mm 0 0; font: 460 11.4pt/1.2 'Fraunces', serif; letter-spacing: -0.01em; }
+  .talks b { display: block; font: 480 10.4pt/1.25 'Fraunces', serif; letter-spacing: -0.005em; }
+  .talks span { display: block; font-size: 8pt; opacity: 0.74; line-height: 1.4; }
+  .talks i { font-style: normal; color: #a04e12; font-weight: 600; }
+  blockquote { margin: 0; padding: 0 0 0 4mm; border-left: 0.6mm solid var(--deep); font: italic 400 11pt/1.36 'Fraunces', serif; }
+  blockquote footer { margin-top: 2mm; font: 400 7.6pt/1.4 'Instrument Sans', sans-serif; font-style: normal; opacity: 0.7; }
+  body > footer { position: absolute; left: 16mm; right: 16mm; bottom: 9mm; display: flex; justify-content: space-between; padding-top: 3mm; border-top: 0.3mm solid var(--line); font-size: 8.4pt; }
+  body > footer b { font: 560 10.5pt 'Fraunces', serif; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="title">
+      <p class="k">Equine orthopaedics · Pre-purchase examinations</p>
+      <h1>Dr. Melanie de&nbsp;Schaetzen<small>&nbsp;DVM</small></h1>
+      <p>Team veterinarian to the Belgian equestrian team. In her own practice she examines sport horses for buyers in Europe and North America.</p>
+    </div>
+  </header>
+
+  <main>
+    <div>
+      <section>
+        <h2>Profile</h2>
+        <p>Melanie graduated as Doctor of Veterinary Medicine from the University of Liège in 2005 and completed an equine internship at the Royal Veterinary College in London, where she also passed the North American Veterinary Licensing Examination. After several years in equine practice in Cheshire, UK, she opened her own practice in Belgium in 2010, dedicated to pre-purchase examinations and orthopaedics for sport horses.</p>
+        <p>A dual Belgian and US citizen, she holds the US veterinary equivalence with licences in Maryland and Florida, and works for local owners and for buyers across the Atlantic. Since 2015 she has been a team veterinarian to the Belgian equestrian team, accompanying it to CSI and CDI competitions, World Championships and the Olympic Games.</p>
+      </section>
+      <section>
+        <h2>The pre-purchase examination</h2>
+        <ul class="rows">
+          <li>History, conformation and a complete clinical examination</li>
+          <li>The horse in motion: in hand, on the circle, flexion tests and, where relevant, under saddle</li>
+          <li>Radiographs and ultrasound chosen for what the horse is being bought to do</li>
+          <li>Findings explained in plain language and weighed against the intended use</li>
+        </ul>
+      </section>
+      <section>
+        <blockquote>
+          “If something irregular shows up in competition, we can look further and take the decisions that mean the horse is never pushed.”
+          <footer>On following the Belgian dressage horses through training. So Horse, March 2026 (translated from French).</footer>
+        </blockquote>
+      </section>
+    </div>
+
+    <div>
+      <section>
+        <h2>Record</h2>
+        <dl class="rows">
+          <div><dt>Olympic Games</dt><dd>Tokyo 2020 · Paris 2024</dd></div>
+          <div><dt>World Championships</dt><dd>Tryon 2018 · Herning 2022 · Aachen 2026</dd></div>
+          <div><dt>Belgian equestrian team</dt><dd>Team veterinarian since 2015</dd></div>
+          <div><dt>United States</dt><dd>Licensed in Maryland and Florida</dd></div>
+        </dl>
+      </section>
+      <section>
+        <h2>Teaching · VetPD continuing education</h2>
+        <ol class="rows talks">
+          <li><b>Equine Pre-Purchase Examination: An International Perspective</b><span><i>Upcoming</i> · two-day practical course · Poznań, 1–2 October 2027</span></li>
+          <li><b>Subclinical Laminitis: Shedding Light on an Under-Diagnosed Condition</b><span>International panel · September 2025</span></li>
+          <li><b>Veterinary Ethics in Equestrian Sports</b><span>International panel · August 2024</span></li>
+          <li><b>Sports Horse Pre-Purchase Examination: North America vs. Europe</b><span>International panel · November 2023</span></li>
+          <li><b>International Transportation of Sports Horses</b><span>International panel with the Chair of the FEI Veterinary Committee · March 2023</span></li>
+        </ol>
+      </section>
+    </div>
+  </main>
+
+  <footer><b>Vet De Schaetzen</b><span>www.vetdeschaetzen.com · Belgium</span></footer>
+</body>
+</html>

@@ -1,3 +1,4 @@
+import { record, talks, vet } from '../content'
 import { site } from '../site'
 import './Sections.css'
 
@@ -43,7 +44,32 @@ export function Sections() {
 
   return (
     <>
-      <section id="examination" className="band band--paper">
+      <section id="about" className="band band--paper band--about">
+        <div className="band__intro">
+          <p className="eyebrow">Your veterinarian</p>
+          <h2>Dr. Melanie de&nbsp;Schaetzen. <em>The eye that looks after Belgium’s championship horses.</em></h2>
+          <p>
+            Melanie graduated from the University of Liège in 2005, trained at the Royal Veterinary College in
+            London and practised in Cheshire before opening her own practice in Belgium in 2010. Since 2015 she
+            has been a team veterinarian to the Belgian equestrian team.
+          </p>
+          <p>
+            She also holds the US veterinary equivalence, with licences in Maryland and Florida, and works
+            for clients on both sides of the Atlantic: a horse examined in Europe can be bought with
+            confidence from North America.
+          </p>
+        </div>
+        <dl className="record">
+          {record.map(item => (
+            <div key={item.label}>
+              <dt>{item.label}</dt>
+              <dd>{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section id="examination" className="band band--paper band--ruled">
         <div className="band__intro">
           <p className="eyebrow">The pre-purchase examination</p>
           <h2>One careful afternoon, <em>so the years after it go well.</em></h2>
@@ -82,7 +108,29 @@ export function Sections() {
         </ul>
       </section>
 
-      <section id="contact" className="band band--paper band--contact">
+      <section id="teaching" className="band band--paper">
+        <div className="band__intro">
+          <p className="eyebrow">Teaching</p>
+          <h2>Asked to explain it <em>to other veterinarians.</em></h2>
+          <p>
+            Melanie is a regular panellist for VetPD, which provides continuing education to equine
+            veterinarians worldwide, alongside team veterinarians and specialists from Europe, North America
+            and Australia.
+          </p>
+        </div>
+        <ol className="talks">
+          {talks.map(talk => (
+            <li key={talk.title}>
+              <span className="talks__date">{talk.upcoming ? <b>Upcoming · </b> : null}{talk.date}</span>
+              <h3><a href={talk.href} target="_blank" rel="noreferrer">{talk.title}</a></h3>
+              <p>{talk.format}</p>
+              <p>{talk.with}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section id="contact" className="band band--paper band--contact band--ruled">
         <div className="band__intro">
           <p className="eyebrow">Contact</p>
           <h2>Found a horse? <em>Let’s look at it together.</em></h2>
@@ -107,7 +155,7 @@ export function Sections() {
 
       <footer className="footer">
         <span>© {YEAR} {site.name}</span>
-        <span>Equine orthopaedics · Pre-purchase examinations</span>
+        <span>{vet.name}, {vet.credentials} · Equine orthopaedics · Pre-purchase examinations</span>
       </footer>
     </>
   )

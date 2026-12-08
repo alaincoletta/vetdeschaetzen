@@ -89,6 +89,7 @@ export function Hero() {
           <span>Vet De Schaetzen</span>
         </a>
         <nav aria-label="Primary">
+          <a href="#about">Dr. de Schaetzen</a>
           <a href="#examination">The examination</a>
           <a href="#imaging">Imaging</a>
           <a className="nav__cta" href="#contact">Contact</a>
@@ -96,11 +97,12 @@ export function Hero() {
       </header>
 
       <div className="hero__copy" data-plate-ignore>
-        <p className="eyebrow">Equine orthopaedics · Pre-purchase examinations</p>
+        <p className="eyebrow">Dr. Melanie de Schaetzen · Equine orthopaedics · Pre-purchase examinations</p>
         <h1 id="hero-title">See the horse <em>beneath</em> the horse.</h1>
         <p className="lede">
-          Buying a horse is a decision about years of partnership. We bring a clinician’s eye and clear
-          imaging to it, so you know exactly what you are looking at before you say yes.
+          Buying a horse is a decision about years of partnership. A team veterinarian to the Belgian
+          equestrian team brings a championship eye and clear imaging to it, so you know exactly what
+          you are looking at before you say yes.
         </p>
         <div className="hero__actions">
           <a className="button" href="#contact">Arrange an examination</a>

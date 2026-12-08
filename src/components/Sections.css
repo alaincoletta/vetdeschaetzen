@@ -18,7 +18,29 @@
   text-wrap: balance;
 }
 .band h2 em { font-style: italic; font-weight: 380; color: var(--xray-ink); }
-.band__intro > p:last-child { margin: 1.5rem 0 0; font-size: 1.06rem; line-height: 1.6; opacity: 0.86; text-wrap: pretty; }
+.band__intro > p:not(.eyebrow) { margin: 1.5rem 0 0; font-size: 1.06rem; line-height: 1.6; opacity: 0.86; text-wrap: pretty; }
+.band__intro > p:not(.eyebrow) + p { margin-top: 1rem; }
+.band--ruled { border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
+
+/* ── the record ─────────────────────────────────────────────── */
+
+.record { margin: 0; align-self: start; }
+.record > div { display: grid; gap: 0.3rem; padding: 1.35rem 0; border-top: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+.record > div:last-child { border-bottom: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+.record dt { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--xray-deep); }
+.record dd { margin: 0; font-family: var(--serif); font-size: clamp(1.3rem, 2.1vw, 1.75rem); font-weight: 440; letter-spacing: -0.012em; line-height: 1.2; text-wrap: balance; }
+
+/* ── talks ──────────────────────────────────────────────────── */
+
+.talks { list-style: none; margin: 0; padding: 0; }
+.talks li { padding: 1.4rem 0; border-top: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+.talks li:last-child { border-bottom: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+.talks__date { font-family: var(--mono); font-size: 0.76rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--xray-deep); }
+.talks__date b { color: #a04e12; font-weight: 700; }
+.talks h3 { margin: 0.35rem 0 0.3rem; font-family: var(--serif); font-size: 1.3rem; font-weight: 480; letter-spacing: -0.01em; line-height: 1.25; text-wrap: balance; }
+.talks h3 a { color: inherit; text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat; }
+.talks h3 a:hover { color: var(--xray-deep); }
+.talks p { margin: 0; max-width: 38rem; line-height: 1.5; opacity: 0.8; font-size: 0.96rem; }
 
 /* ── steps ──────────────────────────────────────────────────── */
 

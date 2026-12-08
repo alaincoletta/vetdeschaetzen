@@ -70,10 +70,21 @@ npm run check:bones   # how much of each bone ever leaves the horse's silhouette
 `tools/shot.mjs` takes a screenshot of any URL. In dev, `window.__hero.debug` pins the
 stride (`phase: 0..1`) or the plate (`plate: { x, y, width, height }`).
 
+## Marketing kit
+
+`marketing/` holds a fact sheet, her speaking record, a copy deck (EN, NL, FR), an A4
+one-pager and social images. The images are photographs of the live hero:
+`npm run marketing` retakes them (and reprints the PDF) against a running dev server. See
+`marketing/README.md`.
+
 ## Before this goes live
 
-- **Copy and contact details are placeholders.** The text was written for this draft and
-  has not been reviewed by the practice. Fill in `src/site.ts` (phone, e-mail, area).
+- **Read `marketing/fact-sheet.md`.** What the page says about Dr. de Schaetzen
+  (`src/content.ts`) comes from public sources and from the family; the fact sheet lists
+  each claim, its source and the handful still to confirm. The description of the
+  examination itself is a draft she has not reviewed.
+- **Contact details are empty.** Fill in `src/site.ts` (phone, e-mail, area); until then
+  the page says they are coming.
 - **Horse model licence.** The model is by mirada, made for *3 Dreams of Black* (ro.me),
   and ships with the three.js examples. Its terms for commercial use are not stated
   alongside the file; confirm them, or commission a replacement, before using it on a

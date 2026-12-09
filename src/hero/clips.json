@@ -1,21 +1,26 @@
 {
   "vertices": 494,
-  "frames": 63,
+  "frames": 83,
   "slim": 0.9,
-  "piaffe": {
+  "passage": {
     "start": 0,
-    "count": 16,
-    "period": 1.16
+    "count": 24,
+    "period": 1.12,
+    "travel": 136.842
   },
   "gallop": {
-    "start": 16,
+    "start": 24,
     "count": 15,
     "travel": 410.8
   },
   "jump": {
-    "start": 31,
-    "count": 32,
-    "takeoff": 0.16,
-    "landing": 0.86
+    "start": 39,
+    "count": 44,
+    "seconds": 1.224,
+    "takeoff": 0.147,
+    "landing": 0.79,
+    "over": 0.4,
+    "from": 12,
+    "to": 13
   }
 }

@@ -1,8 +1,8 @@
 // The loop the horse performs, cut from three clips (see tools/gait):
 //
-//   piaffe, piaffe, piaffe · strike off · three strides · a show-jumping oxer ·
+//   passage, passage, passage · strike off · three strides · a show-jumping oxer ·
 //   three strides, the last of them into water · a cross-country fence standing in the
-//   water · out of the water, back to the piaffe.
+//   water · out of the water, back to the passage.
 //
 // A clip is a run of cage keyframes; the performance says, for any moment, which keyframes
 // are showing and how strongly (the skin's morph targets and the skeleton's landmarks are
@@ -11,13 +11,11 @@ import clips from './clips.json'
 
 /** Seconds per stride: a show-jumping canter. */
 const STRIDE = 0.74
-/** Seconds from the last stride before a fence to the first stride after it. */
-const JUMP = 1.14
 const SPEED = clips.gallop.travel / STRIDE
-const PIAFFES = 3
+const PASSAGES = 3
 const STRIDES = 3
 
-type ClipName = 'piaffe' | 'gallop' | 'jump'
+type ClipName = 'passage' | 'gallop' | 'jump'
 interface Segment {
   clip: ClipName
   /** where in the clip this segment begins, in keyframes */
@@ -33,19 +31,19 @@ interface Segment {
 }
 
 const gallopRate = clips.gallop.count / STRIDE
-const jumpRate = (clips.jump.count - 1) / JUMP
-// The jump leaves the gallop at keyframe 12 and hands it back at keyframe 6, so the strides
-// between fences run from 6 round to 12: a landing stride, then the counted ones.
-const TAKEOFF = 12, LANDING = 6
-const toTakeoff = ((TAKEOFF - LANDING) / clips.gallop.count) * STRIDE
+const jump = clips.jump
+const jumpRate = (jump.count - 1) / jump.seconds
+// The jump takes the gallop at one keyframe and hands it back at another, so the strides
+// between fences run from the second round to the first.
+const between = ((jump.from - jump.to + clips.gallop.count) % clips.gallop.count) / clips.gallop.count
 
 const plan: Omit<Segment, 'start'>[] = [
-  { clip: 'piaffe', from: 0, rate: clips.piaffe.count / clips.piaffe.period, duration: PIAFFES * clips.piaffe.period, speed: 0, fade: 0.55 },
-  { clip: 'gallop', from: TAKEOFF, rate: gallopRate, duration: STRIDES * STRIDE, speed: SPEED, fade: 0.45 },
-  { clip: 'jump', from: 0, rate: jumpRate, duration: JUMP, speed: SPEED, fade: 0.05 },
-  { clip: 'gallop', from: LANDING, rate: gallopRate, duration: toTakeoff + STRIDES * STRIDE, speed: SPEED, fade: 0.05 },
-  { clip: 'jump', from: 0, rate: jumpRate, duration: JUMP, speed: SPEED, fade: 0.05 },
-  { clip: 'gallop', from: LANDING, rate: gallopRate, duration: toTakeoff + STRIDE, speed: SPEED, fade: 0.05 },
+  { clip: 'passage', from: 0, rate: clips.passage.count / clips.passage.period, duration: PASSAGES * clips.passage.period, speed: clips.passage.travel / clips.passage.period, fade: 0.55 },
+  { clip: 'gallop', from: jump.from, rate: gallopRate, duration: STRIDES * STRIDE, speed: SPEED, fade: 0.45 },
+  { clip: 'jump', from: 0, rate: jumpRate, duration: jump.seconds, speed: SPEED, fade: 0.04 },
+  { clip: 'gallop', from: jump.to, rate: gallopRate, duration: (between + STRIDES - 1) * STRIDE, speed: SPEED, fade: 0.04 },
+  { clip: 'jump', from: 0, rate: jumpRate, duration: jump.seconds, speed: SPEED, fade: 0.04 },
+  { clip: 'gallop', from: jump.to, rate: gallopRate, duration: (between + 1) * STRIDE, speed: SPEED, fade: 0.04 },
 ]
 const segments: Segment[] = plan.map(s => ({ ...s, start: 0 }))
 let clock = 0
@@ -107,12 +105,12 @@ export function distance(t: number): number {
 /** Ground covered by one whole loop. */
 export const LAP = distance(DURATION - 1e-6)
 
-const apex = (index: number) => distance(segments[index].start + JUMP * (clips.jump.takeoff + clips.jump.landing) / 2)
+const apex = (index: number) => distance(segments[index].start + jump.seconds * jump.over)
 const second = apex(4)
 /** Where things stand along the lap, as distance from the start of the loop. */
 export const COURSE = {
   lap: LAP,
-  /** the piaffe happens here */
+  /** the passage runs along here */
   arena: 0,
   /** the show-jumping fence */
   oxer: apex(2),

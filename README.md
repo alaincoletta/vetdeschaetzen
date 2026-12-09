@@ -3,12 +3,12 @@
 Single-page site for an equine orthopaedic veterinarian specialising in pre-purchase
 examinations. Vite + React + TypeScript, with a three.js hero.
 
-The banner is a black horse working through a loop of three disciplines: it piaffes beside a
-dressage arena, strikes off and jumps a show-jumping oxer, gallops on into water and jumps
-a cross-country fence standing in it, then comes back to the piaffe. Move the pointer over
-it and the cursor becomes a hand-held X-ray plate: wherever the plate overlaps the horse,
-it shows the skeleton underneath, moving with the animal. Click to hold an exposure for a
-moment.
+The banner is a black horse working through a loop of three disciplines: it passages beside
+a dressage arena, strikes off and jumps a show-jumping oxer, gallops on into water and
+jumps a cross-country fence standing in it, then comes back to the passage. Move the
+pointer over it and the cursor becomes a hand-held X-ray plate: wherever the plate
+overlaps the horse, it shows the skeleton underneath, moving with the animal. Click to
+hold an exposure for a moment.
 
 ```sh
 npm install
@@ -37,11 +37,16 @@ the part of the trunk it hangs from; between any two such poses it is interpolat
 by joint so bones keep their length; the right legs can borrow the left legs' motion,
 mirrored, because a gallop is not symmetrical.
 
-- *Piaffe*: on the spot, diagonal pairs alternating, the body levelled on its planted hooves.
-- *Jump*: leaves the gallop off both hind legs, each leg following its own script of gallop
-  poses (forelegs folded, hind legs trailing then tucked), the whole thrown along a
-  ballistic arc: rearing off the hind hooves, flying, coming down onto the fore hooves.
-- *Passage* is authored too, but is not in the loop.
+- *Passage*: diagonal pairs alternating, travelling. Each planted hoof moves back under the
+  body at exactly the speed the arena slides past, the raised legs are held high for a beat
+  before reaching forward, and the body sinks into each landing and springs off it.
+- *Jump*: the hind legs plant under the body and extend to full length behind the hips while
+  the forehand rises to about 40° and the forelegs fold up tight; in flight the hind legs
+  flex up behind and are then thrown out backwards to clear the rail; the forelegs unfold
+  and reach straight for the ground; the hind legs swing under and land close to where the
+  forelegs did. The body is placed by its feet: over the planted hind hooves at take-off,
+  over the fore hooves at landing, on a ballistic arc in between.
+- *Piaffe* (on the spot) is authored too, but is not in the loop.
 
 `npm run landmarks` writes the clips to `public/models/poses.bin` and indexes them in
 `src/hero/clips.json`. **The loop** itself is `src/hero/performance.ts`: which clip plays

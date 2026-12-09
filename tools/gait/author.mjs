@@ -373,48 +373,99 @@ export function passage(phase) {
 }
 
 // ── jump ─────────────────────────────────────────────────────────────────
-// Leaves the gallop at keyframe 12 (both hind legs under the body, forelegs already in the
-// air) and rejoins it at keyframe 6 of the next stride (forelegs down, hind legs coming
-// through). In between, each leg follows its own script of gallop poses: time (0..1 of the
-// jump) → keyframe, or 'tuck' for the tightest fold of the forelegs.
+// A show jump, as a horse does it:
+//   take-off  both hind legs plant under the body and extend to their full length while the
+//             forehand rises steeply and the forelegs fold up tight;
+//   flight    forelegs folded; the hind legs, left trailing, flex up behind and are then
+//             thrown out backwards so the hindquarters clear the rail;
+//   descent   the forelegs unfold and reach straight for the ground;
+//   landing   forelegs first, one a moment before the other; the hind legs swing under and
+//             come down close to where the forelegs landed, and the horse is cantering again.
+// It leaves the gallop at keyframe 12 (hind legs under the body, forelegs already up) and
+// rejoins it at keyframe 13 of the next stride. Each leg follows its own script: moment
+// (0..1 of the jump) → a gallop keyframe, or one of the poses named in `pose` below.
 const JUMP = {
-  keyframes: 32,
-  takeoff: 0.16,   // until here the hind hooves are on the ground and the forehand rises
-  landing: 0.86,   // from here the fore hooves are down and the hindquarters follow
-  height: 112,     // how high the flight carries the horse at its apex
-  rear: 26,        // degrees the forehand rises at take-off
-  dive: 20,        // degrees it points down at landing
-  trunk: [[0, 12], [0.5, 8], [1, 6]],
-  LF: [[0, 12], [0.22, 'tuck'], [0.6, 'tuck'], [0.76, 13], [0.82, 14.5], [0.87, 16.6], [0.9, 17.6], [0.94, 18.6], [1, 21]],
-  RF: [[0, 12], [0.22, 'tuck'], [0.58, 'tuck'], [0.7, 12], [0.79, 14], [0.84, 15], [0.89, 16.5], [0.94, 18.5], [1, 21]],
-  LH: [[0, 12], [0.1, 14], [0.17, 15.5], [0.32, 17.5], [0.58, 8.5], [0.84, 8.5], [1, 6]],
-  RH: [[0, 12], [0.13, 13.5], [0.3, 15.5], [0.56, 7], [0.84, 7], [1, 6]],
+  keyframes: 44,
+  seconds: 1.224,
+  takeoff: 0.147,  // the hind hooves leave the ground
+  landing: 0.79,   // the fore hooves meet it
+  settled: 0.93,   // the hind hooves are down too
+  height: 40,      // what the flight adds at its apex to the height the take-off has already won
+  rear: 38,        // degrees the body points up at take-off
+  dive: 30,        // degrees it points down at landing
+  pace: 395 / 0.74, // ground speed, model units per second (the same canter as the strides around it)
+  trunk: [[0, 12], [0.45, 8], [0.8, 17], [1, 28]],
+  LF: [[0, 12], [0.16, 'tuck'], [0.56, 'tuck'], [0.7, 14.6], [0.77, 16.4], [0.8, 17.6], [0.82, 18], [0.9, 20.4], [0.95, 23.5], [1, 28]],
+  RF: [[0, 12], [0.16, 'tuck'], [0.54, 'tuck'], [0.68, 12], [0.75, 14], [0.776, 15], [0.86, 17], [0.93, 20.5], [1, 28]],
+  LH: [[0, 12], [0.147, 'push'], [0.27, 'push'], [0.45, 'fold'], [0.6, 'kick'], [0.76, 8.5], [0.9, 11.2], [0.925, 11.4], [1, 13]],
+  RH: [[0, 12], [0.147, 'push'], [0.27, 'push'], [0.45, 'fold'], [0.6, 'kick'], [0.76, 7], [0.84, 9.2], [0.86, 9.5], [1, 13]],
 };
+/** How far past the gallop's own reach the hind legs are thrown back in the push, in degrees at the hip. */
+const PUSH = 30;
 const script = (keys, t) => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++; return [keys[i][1], keys[i + 1][1], smooth(t, keys[i][0], keys[i + 1][0])]; };
+const side = leg => (leg[0] === 'L' ? 1 : -1);
+/** Turn a whole mesh about a transverse axis through `pivot`: positive swings what hangs below it backwards. */
+const swing = (P, pivot, degrees) => { for (let i = 0; i < N; i++) put(P, i, pitch(get(P, i), pivot, degrees * DEG)); return P; };
 
-export function jump(t) {
-  // the trunk drifts from the take-off keyframe, through the rounded back of the gathered one, to the landing keyframe
+/** The jump before it is thrown into the air: trunk and legs, in the gallop's own frame. */
+function gathered(t) {
+  // the trunk drifts from the take-off keyframe through the rounded back of the gathered one to the landing keyframes
   const [f0, f1, k] = script(JUMP.trunk, t);
   const A = gallop(f0), B = gallop(f1), trunk = A.map((v, i) => v + (B[i] - v) * k);
+  const hip = leg => rigidFit(PARTS.croup.map(i => get(REST, i)), PARTS.croup.map(i => get(trunk, i)))([13 * side(leg), 117, -65]);
   const pose = (leg, key) => {
-    const part = LEGS[leg].part;
-    if (key !== 'tuck') return transplant(part, key, trunk);
-    // folded as tight as the leading foreleg ever folds in the gallop; the other foreleg borrows it
-    if (leg === 'LF') return transplant(part, 10, trunk);
-    return borrow(leg, 'LF', transplant(part, 3, trunk), transplant(part, 10, trunk), transplant(part, 0, trunk), transplant(part, 6, trunk));
+    const part = LEGS[leg].part, at = f => transplant(part, f, trunk);
+    if (typeof key === 'number') return at(key);
+    if (key === 'tuck') {
+      // folded tighter than the gallop ever folds it: the leading foreleg's lifted pose, carried further and
+      // brought forward so the knee is up in front of the chest; the other foreleg borrows it
+      const fold = () => { const P = blendLimb('LF', at(3), at(12), 1.5), r = rings.LF, c = centroid(P, r.top); for (const n of ORDER.slice(0, 5)) for (const i of r[n]) put(P, i, pitch(get(P, i), c, -14 * DEG)); return P; };
+      if (leg === 'LF') return fold();
+      const mine = LEGS.RF.part;
+      return borrow('RF', 'LF', transplant(LEGS.LF.part, 3, trunk), (() => { const P = blendLimb('LF', transplant(LEGS.LF.part, 3, trunk), transplant(LEGS.LF.part, 12, trunk), 1.5), r = rings.LF, c = centroid(P, r.top); for (const n of ORDER.slice(0, 5)) for (const i of r[n]) put(P, i, pitch(get(P, i), c, -14 * DEG)); return P; })(), transplant(mine, 0, trunk), transplant(mine, 6, trunk));
+    }
+    // hind legs behind the horse: flexed up under the tail, or thrown straight out
+    // at full stretch behind the hip, in line with the rearing body: the push that sends the horse up
+    if (key === 'push') return swing(at(leg === 'LH' ? 17 : 15.5), hip(leg), PUSH);
+    if (key === 'fold') return swing(at(leg === 'LH' ? 8.5 : 6.8), hip(leg), 82);
+    if (key === 'kick') return swing(at(leg === 'LH' ? 17.5 : 15.6), hip(leg), 16);
+    throw new Error(`unknown pose ${key}`);
   };
-  const P = combine(eachLeg(leg => { const [a, b, s] = script(JUMP[leg], t); return blendLimb(leg, pose(leg, a), pose(leg, b), s); }), trunk);
+  return combine(eachLeg(leg => { const [a, b, s] = script(JUMP[leg], t); return blendLimb(leg, pose(leg, a), pose(leg, b), s); }), trunk);
+}
+const turn = (p, degrees) => pitch(p, [0, 0, 0], -degrees * DEG); // nose up by `degrees`, about the origin
+const hooves = (P, pair) => { const c = [0, 0, 0]; for (const leg of pair) { const b = centroid(P, rings[leg].bottom); for (let k = 0; k < 3; k++) c[k] += b[k] / 2; } return c; };
+const HIND = ['LH', 'RH'], FORE = ['LF', 'RF'];
+/** Nose-up angle through the jump. */
+const attitude = t => (t < JUMP.takeoff ? JUMP.rear * smooth(t, 0, JUMP.takeoff)
+  : t < JUMP.landing ? JUMP.rear - (JUMP.rear + JUMP.dive) * smooth(t, JUMP.takeoff, JUMP.landing)
+  : -JUMP.dive * (1 - smooth(t, JUMP.landing, JUMP.settled)));
+// Where the body has to be for its feet to be where the ground is. At take-off the hind hooves
+// stay planted (the ground carrying them back at its own pace) while the body rears over them;
+// at landing the same holds for the fore hooves. In between the body is simply in flight.
+const slide = (t, since) => [0, 0, -JUMP.pace * JUMP.seconds * (t - since)];
+const start = hooves(gathered(0), HIND);
+const overHind = (t, P) => sub(add(start, slide(t, 0)), turn(hooves(P, HIND), attitude(t)));
+const liftOff = overHind(JUMP.takeoff, gathered(JUMP.takeoff));
+const touch = (() => { const h = turn(hooves(gathered(JUMP.landing), FORE), attitude(JUMP.landing)); return [h[0], start[1], h[2]]; })(); // straight under where the fore hooves are, on the ground
+const overFore = (t, P) => sub(add(touch, slide(t, JUMP.landing)), turn(hooves(P, FORE), attitude(t)));
+const touchDown = overFore(JUMP.landing, gathered(JUMP.landing));
 
-  // the arc: rear off the hind hooves, fly, come down onto the fore hooves
-  const flight = Math.min(1, Math.max(0, (t - JUMP.takeoff) / (JUMP.landing - JUMP.takeoff)));
-  const rise = t < JUMP.takeoff ? JUMP.rear * smooth(t, 0, JUMP.takeoff)
-    : t > JUMP.landing ? -JUMP.dive * (1 - smooth(t, JUMP.landing, 1))
-    : JUMP.rear - (JUMP.rear + JUMP.dive) * smooth(flight, 0, 1);
-  const pivot = [0, 0, -85 + 160 * smooth(flight, 0, 1)]; // from under the hind hooves to under the fore hooves
-  const height = JUMP.height * 4 * flight * (1 - flight);
+export function jump(t) {
+  const P = gathered(t), angle = attitude(t);
+  let shift;
+  if (t <= JUMP.takeoff) shift = overHind(t, P);
+  else if (t < JUMP.landing) {
+    const s = (t - JUMP.takeoff) / (JUMP.landing - JUMP.takeoff);
+    shift = add(mix(liftOff, touchDown, s), [0, JUMP.height * 4 * s * (1 - s), 0]);
+  } else {
+    // the fore hooves carry the landing; as the hind legs take over, the horse is simply galloping again
+    const w = 1 - smooth(t, JUMP.settled - 0.04, 1);
+    shift = overFore(t, P).map(v => v * w);
+  }
   for (let i = 0; i < N; i++) {
-    const p = pitch(get(P, i), pivot, -rise * DEG);
-    put(P, i, [p[0] * BUILD.x, (p[1] + height) * BUILD.y, p[2] * BUILD.z]);
+    const p = add(turn(get(P, i), angle), shift);
+    put(P, i, [p[0] * BUILD.x, p[1] * BUILD.y, p[2] * BUILD.z]);
   }
   return P;
 }
@@ -422,20 +473,22 @@ export function jump(t) {
 const sample = (fn, count, last = count) => Array.from({ length: count }, (_, k) => fn(k / last));
 /** The clips the hero's loop is cut from. `gallop` is the model's own, given the same build as the rest. */
 export const clips = {
-  piaffe: () => sample(piaffe, PIAFFE.keyframes),
+  passage: () => sample(passage, PASSAGE.keyframes),
   gallop: () => G.map(f => f.map((v, i) => v * [BUILD.x, BUILD.y, BUILD.z][i % 3])),
   jump: () => sample(jump, JUMP.keyframes, JUMP.keyframes - 1),
 };
 export const facts = {
   slim: BUILD.x,
-  piaffe: { period: PIAFFE.period },
+  passage: { period: PASSAGE.period, travel: PASSAGE.stride * BUILD.z / PASSAGE.stance },
   gallop: { travel: 395 * BUILD.z },
-  jump: { takeoff: JUMP.takeoff, landing: JUMP.landing },
+  // `over`: the moment the fence is under the middle of the horse, placed so fore and hind hooves clear it alike
+  jump: { seconds: JUMP.seconds, takeoff: JUMP.takeoff, landing: JUMP.landing, over: 0.4, from: 12, to: 13 },
 };
 
 if (process.argv[1] === import.meta.filename) {
   const { sideView } = await import('./view.mjs');
   const which = process.argv[2] || 'jump', fn = { piaffe, passage, jump }[which];
-  const shown = (process.argv[3] || '0,0.16,0.3,0.5,0.7,0.86,0.93,1').split(',').map(Number);
-  console.log(JSON.stringify(sideView(shown.map(p => ({ label: which + ' ' + p, position: fn(p) })), '/tmp/gait.html', 4, 1.0)));
+  const shown = (process.argv[3] || '0,0.08,0.147,0.25,0.4,0.5,0.62,0.72,0.79,0.86,0.93,1').split(',').map(Number);
+  console.log(JSON.stringify(sideView(shown.map(p => ({ label: which + ' ' + p, position: fn(p) })), '/tmp/gait.html', 4, 0.95)));
+  if (which === 'jump') console.log('lift-off shift', liftOff.map(v => v.toFixed(0)).join(','), '| touch-down shift', touchDown.map(v => v.toFixed(0)).join(','), '| lowest hoof by moment:', [0.3, 0.4, 0.47, 0.55, 0.62, 0.7].map(t => { const P = jump(t); return t + ':' + ['LF', 'LH'].map(l => { const c = centroid(P, rings[l].bottom); return `${l} ${c[1].toFixed(0)}@${c[2].toFixed(0)}`; }).join(' '); }).join(' | '));
 }

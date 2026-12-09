@@ -299,7 +299,7 @@ export class HeroEngine {
     this.skeleton.update(this.weights)
     this.eyes.matrix.copy(this.skeleton.head)
     this.eyes.matrixWorldNeedsUpdate = true
-    this.mane?.setPhase(this.time / 1.16)
+    this.mane?.setPhase(this.time / 1.12)
 
     // the ground, and whatever stands on it, comes to the horse
     const here = distance(this.time)
@@ -312,7 +312,7 @@ export class HeroEngine {
         this.dry[i].copy(sole); this.wet[i].copy(sole)
         ;(flooded ? this.dry[i] : this.wet[i]).y = 1e4
       })
-      this.dust.update(dt, this.dry, GROUND_Y, pace, pace < 60)
+      this.dust.update(dt, this.dry, GROUND_Y, pace, pace < 250)
       this.splash.update(dt, this.wet, surface, pace, false)
     }
 

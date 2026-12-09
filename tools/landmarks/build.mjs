@@ -85,8 +85,8 @@ fs.writeFileSync(new URL('../../public/models/poses.bin', import.meta.url), Buff
 const round = v => Math.round(v * 1000) / 1000;
 fs.writeFileSync(new URL('../../src/hero/clips.json', import.meta.url), JSON.stringify({
   vertices: NW, frames: M.length, slim: facts.slim,
-  piaffe: { ...index.piaffe, period: facts.piaffe.period },
+  passage: { ...index.passage, period: facts.passage.period, travel: round(facts.passage.travel) },
   gallop: { ...index.gallop, travel: round(facts.gallop.travel) },
-  jump: { ...index.jump, takeoff: facts.jump.takeoff, landing: facts.jump.landing },
+  jump: { ...index.jump, ...facts.jump },
 }, null, 2) + '\n');
 console.log('clips:', Object.entries(index).map(([n, c]) => `${n} ${c.count}`).join(', '), `(${M.length} keyframes, ${(poses.byteLength / 1024).toFixed(0)} kB)`);

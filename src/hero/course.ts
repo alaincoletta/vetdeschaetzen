@@ -51,7 +51,7 @@ function spiral(dark: string, light: string): THREE.CanvasTexture {
 /**
  * The oxer from the Rolex Grand Prix in Geneva: four grey stone pillars on stepped plinths, a
  * gilded figure on each, dark rails wound with a lighter band, and conifers at the foot.
- * (Built lower than a Grand Prix fence, to the height this horse's jump clears.)
+ * 1.40 m to the top rail.
  */
 function oxer(environment: THREE.Texture): THREE.Group {
   const group = new THREE.Group()
@@ -59,12 +59,12 @@ function oxer(environment: THREE.Texture): THREE.Group {
   const gold = new THREE.MeshStandardMaterial({ color: '#e2b23a', roughness: 0.3, metalness: 1, envMap: environment, envMapIntensity: 1.4, emissive: '#6b4a08', emissiveIntensity: 0.5 })
   const rail = new THREE.MeshStandardMaterial({ map: spiral('#2a1d17', '#6d5540'), roughness: 0.6, emissive: '#2a1d17', emissiveIntensity: 0.4 })
   const green = paint('#3f6b3a', 1, 0.28), greenDark = paint('#2f5631', 1, 0.28)
-  const HALF = 178, SPREAD = 36, TOP = 118
+  const HALF = 178, SPREAD = 28, TOP = 140
   for (const x of [HALF, -HALF]) {
     for (const z of [-SPREAD, SPREAD]) {
       group.add(
         box(48, 20, 48, stoneDark, x, 0, z), box(38, 14, 38, stone, x, 20, z),
-        box(26, 96, 26, stone, x, 34, z), box(34, 8, 34, stoneDark, x, 130, z),
+        box(26, 122, 26, stone, x, 34, z), box(34, 8, 34, stoneDark, x, 156, z),
       )
       // a gilded lion, seated, facing the approach: haunches, forelegs, chest, mane, head, muzzle, ears
       const figure = new THREE.Group()
@@ -75,7 +75,7 @@ function oxer(environment: THREE.Texture): THREE.Group {
       legs.position.set(0, 6, -6)
       figure.add(ball(6.5, 1.1, 0.95, 1.25, 6, 4), legs, chest, ball(5.6, 1.05, 1.1, 0.9, 20, -1), ball(4.2, 1, 1, 1, 22.5, -4.5), ball(2.3, 1, 0.85, 1.2, 21, -8.5))
       for (const ex of [2.8, -2.8]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(1.4, 3, 6), gold); ear.position.set(ex, 27, -3.5); figure.add(ear) }
-      figure.position.set(x, 138, z)
+      figure.position.set(x, 164, z)
       group.add(figure)
     }
     // conifers standing outside the wings, and low planting around the plinths
@@ -93,7 +93,7 @@ function oxer(environment: THREE.Texture): THREE.Group {
     }
   }
   const length = HALF * 2 - 20
-  group.add(pole(length, 5, rail, TOP, -SPREAD), pole(length, 5, rail, TOP - 36, -SPREAD), pole(length, 5, rail, TOP - 72, -SPREAD), pole(length, 5, rail, TOP, SPREAD))
+  group.add(pole(length, 5, rail, TOP, -SPREAD), pole(length, 5, rail, TOP - 34, -SPREAD), pole(length, 5, rail, TOP - 68, -SPREAD), pole(length, 5, rail, TOP - 102, -SPREAD), pole(length, 5, rail, TOP, SPREAD))
   return group
 }
 
@@ -170,7 +170,7 @@ export const WATER_DEPTH = 11
 function arena(): THREE.Group {
   const group = new THREE.Group()
   const white = paint('#f6f1e7', 0.8, 0.4)
-  for (let i = -1; i <= 4; i++) group.add(box(5, 30, 286, white, -470, 2, i * 300))
+  for (let i = -1; i <= 5; i++) group.add(box(5, 30, 286, white, -470, 2, i * 300))
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 128
   const ctx = canvas.getContext('2d')!

@@ -72,6 +72,7 @@ export class HeroEngine {
   private readonly wet = Array.from({ length: 4 }, () => new THREE.Vector3())
   private readonly view = { distance: 1000, yaw: 0.2, target: new THREE.Vector3(), follow: 0.85 }
   private restHeight = 0
+  private restPoll = 0
   private lift = 0
   private onScreen = true
   private disposed = false
@@ -112,6 +113,7 @@ export class HeroEngine {
     pose(0, this.weights)
     this.skeleton.update(this.weights)
     this.restHeight = this.skeleton.height
+    this.restPoll = this.skeleton.poll
 
     // eyes: dark, wet, and the one place on a horse that takes a sharp highlight
     const eye = new THREE.Mesh(
@@ -317,7 +319,8 @@ export class HeroEngine {
     }
 
     // follow the horse over its fences
-    const rise = Math.max(0, this.skeleton.height - this.restHeight - LIFT_SLACK)
+    // by its back, or by its head when it rears at take-off: whichever is further from where it started
+    const rise = Math.max(0, Math.max(this.skeleton.height - this.restHeight, this.skeleton.poll - this.restPoll) - LIFT_SLACK)
     this.lift = pinned ? rise : this.lift + (rise - this.lift) * (1 - Math.exp(-dt * 7))
     this.aim()
 

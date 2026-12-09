@@ -309,6 +309,8 @@ export class Skeleton {
 
   /** Height of the middle of the back, for anything that wants to follow the horse up and down. */
   get height(): number { return this.axial.back.y }
+  /** Height of the poll: the top of the horse, when it rears into a fence. */
+  get poll(): number { return this.skull.matrix.elements[13] }
 
   /** Pose the skeleton from keyframe weights (see performance.ts). */
   update(weights: ArrayLike<number>) {

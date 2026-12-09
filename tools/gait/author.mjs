@@ -271,8 +271,6 @@ const SPRING = { bottom: 0, coronet: 0, fetlock: 0.2, lo: 0.55, hi: 0.65, top: 1
 for (const r of Object.values(rings)) for (const name of ORDER) for (const i of r[name]) spring[i] = SPRING[name];
 // the neck is carried from the withers up, the poll flexes over its top third, the tail hangs from its dock
 const carry = Float32Array.from({ length: N }, (_, i) => (HEAD.includes(i) ? 1 : REST[i * 3 + 1] > 110 && !ringOf.has(i) ? smooth(REST[i * 3 + 2], 44, 84) : 0));
-// for the bascule the whole neck bends, evenly from the withers to the poll
-const reach = Float32Array.from({ length: N }, (_, i) => (HEAD.includes(i) ? 1 : REST[i * 3 + 1] > 106 && !ringOf.has(i) ? Math.min(1, Math.max(0, (REST[i * 3 + 2] - 30) / 68)) : 0));
 const flex = Float32Array.from({ length: N }, (_, i) => (HEAD.includes(i) ? 1 : REST[i * 3 + 1] > 110 && !ringOf.has(i) ? smooth(REST[i * 3 + 2], 62, 100) * 0.85 : 0));
 const along = Float32Array.from({ length: N }, (_, i) => (TAIL.includes(i) ? Math.min(1, Math.max(0, (-88 - REST[i * 3 + 2]) / 82)) : -1));
 
@@ -408,8 +406,6 @@ const PUSH = 30;
 const TUCK = { fold: 1.5, level: 0 };
 /** The flexed hind legs over the fence: the gallop keyframe whose hock is bent to a right angle, swung back about the hip (degrees) until the gaskin lies level and the cannon hangs plumb. */
 const FOLD = { LH: { from: 7, swing: 40 }, RH: { from: 4.2, swing: 42 } };
-/** Over the fence the neck is lowered into line with the back and the face hangs vertical (degrees). */
-const BASCULE = { neck: 21, poll: 11 };
 const script = (keys, t) => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++; return [keys[i][1], keys[i + 1][1], smooth(t, keys[i][0], keys[i + 1][0])]; };
 const side = leg => (leg[0] === 'L' ? 1 : -1);
 /** Turn a whole mesh about a transverse axis through `pivot`: positive swings what hangs below it backwards. */
@@ -441,19 +437,71 @@ function gathered(t) {
     if (key === 'kick') return swing(at(leg === 'LH' ? 17.5 : 15.6), hip(leg), 16);
     throw new Error(`unknown pose ${key}`);
   };
-  const P = combine(eachLeg(leg => { const [a, b, s] = script(JUMP[leg], t); return blendLimb(leg, pose(leg, a), pose(leg, b), s); }), trunk);
-  // the bascule: neck stretched forward and down, growing through the ascent and given back before landing
-  const stretch = smooth(t, 0.04, 0.36) * (1 - smooth(t, 0.56, 0.8));
-  if (stretch > 0) {
-    const withers = get(P, WITHERS), poll = pitch(get(P, POLL), withers, BASCULE.neck * DEG * stretch);
-    for (let i = 0; i < N; i++) {
-      let p = get(P, i);
-      if (reach[i] > 0) p = pitch(p, withers, BASCULE.neck * DEG * stretch * reach[i]);
-      if (flex[i] > 0) p = pitch(p, poll, BASCULE.poll * DEG * stretch * flex[i]);
-      put(P, i, p);
-    }
+  return combine(eachLeg(leg => { const [a, b, s] = script(JUMP[leg], t); return blendLimb(leg, pose(leg, a), pose(leg, b), s); }), trunk);
+}
+
+// The bascule. Over a fence the horse stretches its neck out until poll, crest, withers, back and
+// croup lie on one line, and lets its face hang just in front of the vertical. The model's neck is
+// carried high and arched. Turning it down at a joint or two only folds it into the chest, so it is
+// straightened the way a bent rod is: every vertex of the neck is described by how far along the
+// neck's own curved axis it sits and how far off that axis, and is then laid out at the same
+// distances along a straight axis running forward from the withers, parallel to the back. Length
+// and thickness are kept; the arch is gone; the head rides on the end and is set at the poll.
+const CROUP = nearest([0, 139, -84]), CREST = nearest([0, 167, 55]), MUZZLE = nearest([0, 122, 126]);
+const NECK = {
+  axis: [[127, 40], [147, 63], [158, 99]], // the neck's axis in the model's own pose, as a curve through (height, length) points
+  reach: 1.16, // a stretched neck is longer than a carried one
+  face: -92,   // the face, relative to the line of the back: over the fence it hangs just in front of the vertical
+};
+const neckAxis = (() => {
+  const [a, b, c] = NECK.axis, at = t => [(1 - t) ** 2 * a[0] + 2 * t * (1 - t) * b[0] + t * t * c[0], (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * b[1] + t * t * c[1]];
+  const samples = Array.from({ length: 65 }, (_, k) => at(k / 64)), along = [0];
+  for (let k = 1; k < samples.length; k++) along.push(along[k - 1] + Math.hypot(samples[k][0] - samples[k - 1][0], samples[k][1] - samples[k - 1][1]));
+  /** Where a point (height, length) sits: distance along the axis (running on past its end, for the head) and height off it. */
+  return (y, z) => {
+    let best = 0, d = Infinity;
+    for (let k = 0; k < samples.length; k++) { const e = Math.hypot(samples[k][0] - y, samples[k][1] - z); if (e < d) { d = e; best = k; } }
+    const k = Math.min(samples.length - 2, Math.max(1, best)), p = samples[k], q = samples[k + 1], o = samples[k - 1];
+    const t = unit([0, q[0] - o[0], q[1] - o[1]]), r = [0, y - p[0], z - p[1]];
+    return { s: along[k] + r[1] * t[1] + r[2] * t[2], n: r[1] * t[2] - r[2] * t[1] };
+  };
+})();
+const isNeck = i => HEAD.includes(i) || (REST[i * 3 + 1] > 106 && !ringOf.has(i) && REST[i * 3 + 2] > 28);
+const neckPlace = Array.from({ length: N }, (_, i) => (isNeck(i) ? neckAxis(REST[i * 3 + 1], REST[i * 3 + 2]) : null));
+/** Lay the neck of pose P out straight, in line with its back. `amount` 0..1; `atPoll` degrees (+ brings the nose in). */
+function straighten(P, amount, atPoll, tilt = NECK_SET.tilt) {
+  const croup = get(P, CROUP), withers = get(P, WITHERS);
+  // the neck's thickness tapers towards the poll, so its axis runs a few degrees above the back's line for its top to lie along it
+  const forward = unit(pitch(sub(withers, croup), [0, 0, 0], -tilt * DEG)), up = [0, forward[2], -forward[1]];
+  const w = neckPlace[WITHERS], start = add(add(withers, forward, -w.s * NECK.reach), up, -w.n); // so the withers stay where they are
+  const out = Float32Array.from(P);
+  for (let i = 0; i < N; i++) {
+    const place = neckPlace[i];
+    if (!place) continue;
+    const target = add(add(start, forward, place.s * NECK.reach), up, place.n);
+    const k = amount * (HEAD.includes(i) ? 1 : smooth(place.s - w.s, -6, 26)); // eased in from the base, so shoulders and chest stay put
+    put(out, i, [P[i * 3], P[i * 3 + 1] + (target[1] - P[i * 3 + 1]) * k, P[i * 3 + 2] + (target[2] - P[i * 3 + 2]) * k]);
   }
-  return P;
+  const poll = get(out, POLL);
+  for (let i = 0; i < N; i++) if (flex[i] > 0) put(out, i, pitch(get(out, i), poll, atPoll * DEG * amount * flex[i]));
+  return out;
+}
+/** Solved at the top of the jump: the tilt that brings the poll onto the line of the back, and the angle at the poll that hangs the face where it should. */
+const NECK_SET = { tilt: 0, poll: 0 };
+{
+  const top = gathered(0.45);
+  const solve = (lo, hi, error) => { for (let n = 0; n < 30; n++) { const mid = (lo + hi) / 2; if (error(mid) * error(lo) > 0) lo = mid; else hi = mid; } return (lo + hi) / 2; };
+  const above = (P, i) => { const c = get(P, CROUP), d = unit(sub(get(P, WITHERS), c)), p = sub(get(P, i), c); return p[1] * d[2] - p[2] * d[1]; };
+  const face = P => { const a = get(P, CROUP), b = get(P, WITHERS), o = get(P, POLL), m = get(P, MUZZLE); let f = (Math.atan2(m[1] - o[1], m[2] - o[2]) - Math.atan2(b[1] - a[1], b[2] - a[2])) / DEG - NECK.face; while (f > 180) f -= 360; while (f < -180) f += 360; return f; };
+  for (let round = 0; round < 3; round++) {
+    NECK_SET.tilt = solve(-5, 25, tilt => above(straighten(top, 1, NECK_SET.poll, tilt), POLL) + 2);
+    NECK_SET.poll = solve(-70, 70, atPoll => face(straighten(top, 1, atPoll, NECK_SET.tilt)));
+  }
+}
+/** The jump before it is thrown into the air, neck stretched: growing through the ascent, given back before landing. */
+function stretched(t) {
+  const amount = smooth(t, 0.04, 0.36) * (1 - smooth(t, 0.56, 0.8));
+  return amount > 0 ? straighten(gathered(t), amount, NECK_SET.poll) : gathered(t);
 }
 const turn = (p, degrees) => pitch(p, [0, 0, 0], -degrees * DEG); // nose up by `degrees`, about the origin
 const hooves = (P, pair) => { const c = [0, 0, 0]; for (const leg of pair) { const b = centroid(P, rings[leg].bottom); for (let k = 0; k < 3; k++) c[k] += b[k] / 2; } return c; };
@@ -466,15 +514,15 @@ const attitude = t => (t < JUMP.takeoff ? JUMP.rear * smooth(t, 0, JUMP.takeoff)
 // stay planted (the ground carrying them back at its own pace) while the body rears over them;
 // at landing the same holds for the fore hooves. In between the body is simply in flight.
 const slide = (t, since) => [0, 0, -JUMP.pace * JUMP.seconds * (t - since)];
-const start = hooves(gathered(0), HIND);
+const start = hooves(stretched(0), HIND);
 const overHind = (t, P) => sub(add(start, slide(t, 0)), turn(hooves(P, HIND), attitude(t)));
-const liftOff = overHind(JUMP.takeoff, gathered(JUMP.takeoff));
-const touch = (() => { const h = turn(hooves(gathered(JUMP.landing), FORE), attitude(JUMP.landing)); return [h[0], start[1], h[2]]; })(); // straight under where the fore hooves are, on the ground
+const liftOff = overHind(JUMP.takeoff, stretched(JUMP.takeoff));
+const touch = (() => { const h = turn(hooves(stretched(JUMP.landing), FORE), attitude(JUMP.landing)); return [h[0], start[1], h[2]]; })(); // straight under where the fore hooves are, on the ground
 const overFore = (t, P) => sub(add(touch, slide(t, JUMP.landing)), turn(hooves(P, FORE), attitude(t)));
-const touchDown = overFore(JUMP.landing, gathered(JUMP.landing));
+const touchDown = overFore(JUMP.landing, stretched(JUMP.landing));
 
 export function jump(t) {
-  const P = gathered(t), angle = attitude(t);
+  const P = stretched(t), angle = attitude(t);
   let shift;
   if (t <= JUMP.takeoff) shift = overHind(t, P);
   else if (t < JUMP.landing) {
@@ -512,12 +560,18 @@ export function lines(P) {
   const dir = (a, b) => Math.round(Math.atan2(b[1] - a[1], b[2] - a[2]) / DEG);
   const c = (leg, n) => centroid(P, rings[leg][n]);
   const croup = get(P, nearest([0, 139, -84])), withers = get(P, WITHERS), poll = get(P, POLL), muzzle = get(P, nearest([0, 122, 126]));
-  const out = { back: dir(croup, withers), neck: dir(withers, poll), head: dir(poll, muzzle) };
+  const line = unit(sub(withers, croup)), over = i => { const p = sub(get(P, i), croup); return Math.round(p[1] * line[2] - p[2] * line[1]); };
+  const out = { back: dir(croup, withers), neck: dir(withers, poll), head: dir(poll, muzzle), crestAboveLine: over(CREST), pollAboveLine: over(POLL), poll: [Math.round(poll[1]), Math.round(poll[2])], muzzle: [Math.round(muzzle[1]), Math.round(muzzle[2])], knee: centroid(P, rings.LF.hi).slice(1).map(Math.round) };
   for (const leg of legs) out[leg] = `${dir(c(leg, 'top'), c(leg, 'hi'))}/${dir(c(leg, 'lo'), c(leg, 'fetlock'))}`;
   return out;
 }
 
 if (process.argv[1] === import.meta.filename) {
+  if (process.argv[2] === 'neck') {
+    const show = (label, P) => console.log(label, Object.entries({ CROUP, WITHERS, CREST, POLL, MUZZLE }).map(([n, i]) => `${n} ${get(P, i).slice(1).map(v => v.toFixed(0)).join('/')}`).join('  '));
+    show('rest   ', REST); show('before ', gathered(0.45)); show('after  ', stretched(0.45)); console.log('neck set', JSON.stringify(NECK_SET));
+    process.exit(0);
+  }
   if (process.argv[2] === 'lines') {
     for (const t of (process.argv[3] || '0.147,0.3,0.4,0.47,0.55,0.62').split(',').map(Number)) console.log(t, JSON.stringify(lines(jump(t))));
     process.exit(0);

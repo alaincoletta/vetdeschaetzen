@@ -28,7 +28,8 @@ const groups = {
   trunk: sel((x, y, z) => !(z > 100 && y > 112) && !(z < -100 && y > 120)),
 };
 const fitGroup = ids => M.map(f => rigidFit(ids.map(i => pt(P0, i)), ids.map(i => pt(f, i))));
-const groupFits = { head: fitGroup(groups.head), croup: fitGroup(groups.croup) };
+groups.thorax = sel((x, y, z) => z > 0 && z < 62 && y >= 100);
+const groupFits = { head: fitGroup(groups.head), croup: fitGroup(groups.croup), thorax: fitGroup(groups.thorax) };
 const knn = (p, K, pool) => pool.map(i => [Math.hypot(P0[i * 3] - p[0], P0[i * 3 + 1] - p[1], P0[i * 3 + 2] - p[2]), i]).sort((a, b) => a[0] - b[0]).slice(0, K).map(e => e[1]);
 
 const out = {}; const report = [];
@@ -56,13 +57,14 @@ for (const [leg, r] of Object.entries(rings)) {
 bindGroup('sk_o', [0, 176, 103], 'head'); bindGroup('sk_m', [0, 122, 126], 'head'); bindGroup('sk_l', [10, 176, 103], 'head');
 // ---- vertebral column control points [name, y, z, binding]
 const spine = [
-  ['c1', 167, 98, 'head'], ['c2', 158.5, 91.5], ['c3', 149.5, 85], ['c4', 140.5, 79], ['c5', 131.5, 73], ['c6', 123.5, 66.5], ['c7', 117.5, 59.5],
-  ['t1', 114.5, 52], ['t3', 118.5, 42], ['t6', 122.5, 29], ['t10', 125, 13], ['t14', 126, 0], ['t18', 126.5, -15],
+  ['c1', 167, 98, 'head'], ['c2', 158.5, 91.5], ['c3', 149.5, 85], ['c4', 140.5, 79], ['c5', 131.5, 73], ['c6', 123.5, 66.5], ['c7', 117.5, 59.5, 'thorax'],
+  ['t1', 114.5, 52, 'thorax'], ['t3', 118.5, 42, 'thorax'], ['t6', 122.5, 29], ['t10', 125, 13], ['t14', 126, 0], ['t18', 126.5, -15],
   ['l3', 127, -32], ['l6', 129.5, -49], ['s3', 131.5, -65, 'croup'], ['s5', 133, -78, 'croup'],
   ['cd3', 136, -93, 'tail'], ['cd6', 138, -108, 'tail'], ['cd9', 140.5, -122, 'tail'], ['cd12', 139, -138, 'tail'], ['cd15', 135.5, -152, 'tail'],
 ];
 for (const [n, y, z, b] of spine) {
-  if (b === 'head' || b === 'croup') bindGroup('sp_' + n, [0, y, z], b);
+  // the first thoracic vertebrae and the last cervical sit in the ribcage: they go where it goes, whatever the neck above them does
+  if (b === 'head' || b === 'croup' || b === 'thorax') bindGroup('sp_' + n, [0, y, z], b);
   else if (b === 'tail') bindKnn('sp_' + n, [0, y, z], 8, groups.tail);
   else bindKnn('sp_' + n, [0, y, z], 12);
 }

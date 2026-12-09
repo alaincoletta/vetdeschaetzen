@@ -452,15 +452,15 @@ function gathered(t) {
 
 // The bascule. Over a fence the horse stretches its neck out until poll, crest, withers, back and
 // croup lie on one line, and lets its face hang just in front of the vertical. The model's neck is
-// carried high and arched. Turning it down at a joint or two only folds it into the chest, so it is
-// straightened the way a bent rod is: every vertex of the neck is described by how far along the
-// neck's own curved axis it sits and how far off that axis, and is then laid out at the same
-// distances along a straight axis running forward from the withers, parallel to the back. Length
-// and thickness are kept; the arch is gone; the head rides on the end and is set at the poll.
+// carried high and arched. It is straightened the way a bent rod is: every vertex of the neck is
+// described by how far along the neck's own curved axis it sits and how far off that axis, and is
+// then laid out at the same distances along a straight axis. That axis starts at the neck's root,
+// deep between the shoulders, and runs forward parallel to the back: so as the neck comes down it
+// swings about its root and the head travels forward. Length and thickness are kept.
 const CROUP = nearest([0, 139, -84]), CREST = nearest([0, 167, 55]), MUZZLE = nearest([0, 122, 126]);
 const NECK = {
   axis: [[127, 40], [147, 63], [158, 99]], // the neck's axis in the model's own pose, as a curve through (height, length) points
-  reach: 1.25, // a stretched neck is longer than a carried one, and this model's neck is short for its legs
+  root: [116, 55], // where the neck is rooted in the chest: the junction of the last cervical and first thoracic vertebrae
   face: -86, // the face over the fence, as seen from the ground: hanging just in front of the vertical
 };
 const neckAxis = (() => {
@@ -478,36 +478,42 @@ const neckAxis = (() => {
 })();
 const isNeck = i => HEAD.includes(i) || (REST[i * 3 + 1] > 106 && !ringOf.has(i) && REST[i * 3 + 2] > 28);
 const neckPlace = Array.from({ length: N }, (_, i) => (isNeck(i) ? neckAxis(REST[i * 3 + 1], REST[i * 3 + 2]) : null));
+const NECK_FROM = neckPlace[WITHERS].s, NECK_ROOT = neckAxis(NECK.root[0], NECK.root[1]);
 /** Lay the neck of pose P out straight, in line with its back. `amount` 0..1; `atPoll` degrees (+ brings the nose in). */
 function straighten(P, amount, atPoll, tilt = NECK_SET.tilt) {
   const croup = get(P, CROUP), withers = get(P, WITHERS);
-  // the neck's thickness tapers towards the poll, so its axis runs a few degrees above the back's line for its top to lie along it
+  // The neck is a cone standing on the chest: deep where it leaves the trunk, slender at the poll. For its top to
+  // lie along the line of the back, its axis has to climb towards the poll: `tilt` degrees above that line.
   const forward = unit(pitch(sub(withers, croup), [0, 0, 0], -tilt * DEG)), up = [0, forward[2], -forward[1]];
-  const w = neckPlace[WITHERS], start = add(add(withers, forward, -w.s * NECK.reach), up, -w.n); // so the withers stay where they are
+  // It turns about its root, the junction of the neck and chest vertebrae deep between the shoulders, which goes
+  // where the ribcage goes. Lowering the neck from there carries the head forward: the neck reaches, it does not withdraw.
+  const root = rigidFit(PARTS.thorax.map(i => get(REST, i)), PARTS.thorax.map(i => get(P, i)))([0, NECK.root[0], NECK.root[1]]);
+  const start = add(add(root, forward, -NECK_ROOT.s), up, -NECK_ROOT.n);
   const out = Float32Array.from(P);
   for (let i = 0; i < N; i++) {
     const place = neckPlace[i];
     if (!place) continue;
-    const target = add(add(start, forward, place.s * NECK.reach), up, place.n);
-    const k = amount * (HEAD.includes(i) ? 1 : smooth(place.s - w.s, -6, 26)); // eased in from the base, so shoulders and chest stay put
+    const target = add(add(start, forward, place.s), up, place.n);
+    const k = amount * (HEAD.includes(i) ? 1 : smooth(place.s - NECK_FROM, -4, 30)); // eased in from the base, so withers, shoulders and chest stay put
     put(out, i, [P[i * 3], P[i * 3 + 1] + (target[1] - P[i * 3 + 1]) * k, P[i * 3 + 2] + (target[2] - P[i * 3 + 2]) * k]);
   }
   const poll = get(out, POLL);
   for (let i = 0; i < N; i++) if (flex[i] > 0) put(out, i, pitch(get(out, i), poll, atPoll * DEG * amount * flex[i]));
   return out;
 }
-/** Solved at the top of the jump: the tilt that brings the poll onto the line of the back. */
+/** Solved at the top of the jump: the tilt that lays the top of the neck along the line of the back (the poll just under it, the crest just over). */
 const NECK_SET = { tilt: 0 };
 {
   const top = gathered(0.45);
   const above = (P, i) => { const c = get(P, CROUP), d = unit(sub(get(P, WITHERS), c)), p = sub(get(P, i), c); return p[1] * d[2] - p[2] * d[1]; };
-  let lo = -5, hi = 25;
-  for (let n = 0; n < 30; n++) { const mid = (lo + hi) / 2; if ((above(straighten(top, 1, 0, mid), POLL) + 2) * (above(straighten(top, 1, 0, lo), POLL) + 2) > 0) lo = mid; else hi = mid; }
+  let lo = -5, hi = 50;
+  for (let n = 0; n < 30; n++) { const mid = (lo + hi) / 2; if ((above(straighten(top, 1, 0, mid), POLL) + 5) * (above(straighten(top, 1, 0, lo), POLL) + 5) > 0) lo = mid; else hi = mid; }
   NECK_SET.tilt = (lo + hi) / 2;
 }
 /** The jump before it is thrown into the air, neck stretched: growing through the ascent, given back before landing. */
 function stretched(t) {
-  const amount = smooth(t, 0.02, 0.2) * (1 - smooth(t, 0.58, 0.8));
+  // in line with the back from the moment the horse leaves the ground until its forefeet are down again
+  const amount = smooth(t, 0.0, 0.16) * (1 - smooth(t, 0.8, 0.97));
   if (amount <= 0) return gathered(t);
   // the face is hung by the ground, not by the body: however steeply the horse is climbing, it stays near the vertical
   const P = straighten(gathered(t), amount, 0), o = get(P, POLL), m = get(P, MUZZLE);

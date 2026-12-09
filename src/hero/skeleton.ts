@@ -31,12 +31,12 @@ function seatY(o: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3, rest =
   o.matrixWorldNeedsUpdate = true
 }
 
-/** Seat `o` so its +Z points along `dir`, +Y dorsal. */
-function seatZ(o: THREE.Object3D, origin: THREE.Vector3, dir: THREE.Vector3) {
+/** Seat `o` so its +Z points along `dir` (stretched by `stretch`), +Y dorsal. */
+function seatZ(o: THREE.Object3D, origin: THREE.Vector3, dir: THREE.Vector3, stretch = 1) {
   _z.copy(dir).normalize()
   _y.crossVectors(_z, X).normalize()
   _x.crossVectors(_y, _z)
-  o.matrix.makeBasis(_x, _y, _z).setPosition(origin)
+  o.matrix.makeBasis(_x, _y, _z.multiplyScalar(stretch)).setPosition(origin)
   o.matrixWorldNeedsUpdate = true
 }
 
@@ -87,6 +87,7 @@ export class Skeleton {
 
   private readonly legs: Leg[] = []
   private readonly vertebrae: THREE.Mesh[] = []
+  private readonly spacing: number[] = []
   private readonly knots = SPINE_KNOTS.map(() => new THREE.Vector3())
   private readonly column = Array.from({ length: TOTAL }, () => new THREE.Vector3())
   private readonly skull: THREE.Mesh
@@ -162,6 +163,11 @@ export class Skeleton {
     }
   }
 
+  /** Room along the column for vertebra `n`: half the distance between its neighbours. */
+  private pitchOf(n: number) {
+    return this.column[Math.max(0, n - 1)].distanceTo(this.column[Math.min(TOTAL - 1, n + 1)]) / (n === 0 || n === TOTAL - 1 ? 1 : 2)
+  }
+
   private cranial(n: number, target: THREE.Vector3) {
     return target.subVectors(this.column[Math.max(0, n - 1)], this.column[Math.min(TOTAL - 1, n + 1)]).normalize()
   }
@@ -170,7 +176,7 @@ export class Skeleton {
     this.solveColumn()
     const dir = new THREE.Vector3()
     for (let n = 0; n < TOTAL; n++) {
-      const spacing = this.column[Math.max(0, n - 1)].distanceTo(this.column[Math.min(TOTAL - 1, n + 1)]) / (n === 0 || n === TOTAL - 1 ? 1 : 2)
+      const spacing = this.pitchOf(n)
       const len = spacing * 0.86
       // how far this vertebra's own dorsal axis is pitched forward when the horse is in its rest pose
       this.cranial(n, dir)
@@ -200,6 +206,7 @@ export class Skeleton {
         const cd = n - 36, k = 1 - cd / 15
         parts.push(B.vertebra({ len, r: 0.45 + 1.0 * k, w: 0.5 + 1.0 * k, arch: cd < 4 ? 0.7 : 0.01, spine: cd < 2 ? 1.4 - 0.5 * cd : 0, wing: cd < 2 ? 0.7 : 0, wingLen: len * 0.5 }))
       }
+      this.spacing.push(this.pitchOf(n))
       this.vertebrae.push(this.add(merge(parts), n < 7 ? `C${n + 1}` : n < 25 ? `T${n - 6}` : n < 31 ? `L${n - 24}` : n < 36 ? `S${n - 30}` : `Cd${n - 35}`))
     }
   }
@@ -345,7 +352,8 @@ export class Skeleton {
     seatY(this.sternum, lm.get('st_b', v[0]), lm.get('st_a', v[1]), this.sternumLen)
 
     this.solveColumn()
-    for (let n = 0; n < TOTAL; n++) seatZ(this.vertebrae[n], this.column[n], this.cranial(n, v[0]))
+    // a vertebra fills the room the column gives it: when the neck is stretched out over a fence, no gaps open
+    for (let n = 0; n < TOTAL; n++) seatZ(this.vertebrae[n], this.column[n], this.cranial(n, v[0]), this.pitchOf(n) / this.spacing[n])
     this.axial.neck.copy(this.column[3])
     this.axial.withers.copy(this.column[11]).y += 9
     this.axial.back.copy(this.column[19])

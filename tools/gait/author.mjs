@@ -402,12 +402,16 @@ const JUMP = {
 };
 /** How far past the gallop's own reach the hind legs are thrown back in the push, in degrees at the hip. */
 const PUSH = 30;
-/** The folded foreleg: how far past the gallop's lifted pose it is carried, and a trim (degrees) to lay the forearm level. */
-const TUCK = { fold: 1.5, level: 0 };
+/** The folded foreleg: how far past the gallop's lifted pose it is carried, where the forearm points (degrees above level, as seen from the ground, whatever the body is doing), and how far the elbow is drawn back. */
+const TUCK = { fold: 1.5, forearm: -4, back: 8 };
 /** The flexed hind legs over the fence: the gallop keyframe whose hock is bent to a right angle, swung back about the hip (degrees) until the gaskin lies level and the cannon hangs plumb. */
 const FOLD = { LH: { from: 7, swing: 40 }, RH: { from: 4.2, swing: 42 } };
 const script = (keys, t) => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++; return [keys[i][1], keys[i + 1][1], smooth(t, keys[i][0], keys[i + 1][0])]; };
 const side = leg => (leg[0] === 'L' ? 1 : -1);
+/** Nose-up angle through the jump. */
+const attitude = t => (t < JUMP.takeoff ? JUMP.rear * smooth(t, 0, JUMP.takeoff)
+  : t < JUMP.landing ? JUMP.rear - (JUMP.rear + JUMP.dive) * smooth(t, JUMP.takeoff, JUMP.landing)
+  : -JUMP.dive * (1 - smooth(t, JUMP.landing, JUMP.settled)));
 /** Turn a whole mesh about a transverse axis through `pivot`: positive swings what hangs below it backwards. */
 const swing = (P, pivot, degrees) => { for (let i = 0; i < N; i++) put(P, i, pitch(get(P, i), pivot, degrees * DEG)); return P; };
 
@@ -421,12 +425,18 @@ function gathered(t) {
     const part = LEGS[leg].part, at = f => transplant(part, f, trunk);
     if (typeof key === 'number') return at(key);
     if (key === 'tuck') {
-      // Folded tighter than the gallop ever folds it: the leading foreleg's lifted pose carried further, until the
-      // forearm lies level and the cannon is folded back under it. The other foreleg borrows it.
-      const lead = LEGS.LF.part;
-      const folded = blendLimb('LF', transplant(lead, 3, trunk), transplant(lead, 12, trunk), TUCK.fold);
-      const elbow = centroid(folded, rings.LF.top);
-      for (const n of ORDER.slice(0, 5)) for (const i of rings.LF[n]) put(folded, i, pitch(get(folded, i), elbow, TUCK.level * DEG));
+      // Folded tighter than the gallop ever folds it: the leading foreleg's lifted pose carried further, the cannon
+      // folded back under the forearm. Only the limb itself is carried further; the shoulder keeps the shape it has
+      // in the gallop, or the forearm seems to grow out of the middle of the chest. The forearm is then laid level
+      // with the ground, not with the body: as the horse rears the knees stay down, clear of the head.
+      const lead = LEGS.LF.part, lifted = transplant(lead, 12, trunk);
+      const folded = blendLimb('LF', transplant(lead, 3, trunk), lifted, TUCK.fold);
+      for (let i = 0; i < N; i++) if (!ringOf.has(i)) put(folded, i, get(lifted, i));
+      const elbow = centroid(folded, rings.LF.top), knee = centroid(folded, rings.LF.hi);
+      const drop = Math.atan2(knee[1] - elbow[1], knee[2] - elbow[2]) / DEG + attitude(t) - TUCK.forearm;
+      for (const n of ORDER.slice(0, 5)) for (const i of rings.LF[n]) put(folded, i, pitch(get(folded, i), elbow, drop * DEG));
+      // the shoulder closes as the leg folds: the elbow, and the limb with it, is drawn back under the chest
+      for (const n of ORDER) for (const i of rings.LF[n]) folded[i * 3 + 2] -= TUCK.back;
       return leg === 'LF' ? folded : borrow('RF', 'LF', transplant(lead, 3, trunk), folded, at(0), at(6));
     }
     // hind legs behind the horse: flexed up under the tail, or thrown straight out
@@ -450,8 +460,8 @@ function gathered(t) {
 const CROUP = nearest([0, 139, -84]), CREST = nearest([0, 167, 55]), MUZZLE = nearest([0, 122, 126]);
 const NECK = {
   axis: [[127, 40], [147, 63], [158, 99]], // the neck's axis in the model's own pose, as a curve through (height, length) points
-  reach: 1.16, // a stretched neck is longer than a carried one
-  face: -92,   // the face, relative to the line of the back: over the fence it hangs just in front of the vertical
+  reach: 1.25, // a stretched neck is longer than a carried one, and this model's neck is short for its legs
+  face: -86, // the face over the fence, as seen from the ground: hanging just in front of the vertical
 };
 const neckAxis = (() => {
   const [a, b, c] = NECK.axis, at = t => [(1 - t) ** 2 * a[0] + 2 * t * (1 - t) * b[0] + t * t * c[0], (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * b[1] + t * t * c[1]];
@@ -486,30 +496,29 @@ function straighten(P, amount, atPoll, tilt = NECK_SET.tilt) {
   for (let i = 0; i < N; i++) if (flex[i] > 0) put(out, i, pitch(get(out, i), poll, atPoll * DEG * amount * flex[i]));
   return out;
 }
-/** Solved at the top of the jump: the tilt that brings the poll onto the line of the back, and the angle at the poll that hangs the face where it should. */
-const NECK_SET = { tilt: 0, poll: 0 };
+/** Solved at the top of the jump: the tilt that brings the poll onto the line of the back. */
+const NECK_SET = { tilt: 0 };
 {
   const top = gathered(0.45);
-  const solve = (lo, hi, error) => { for (let n = 0; n < 30; n++) { const mid = (lo + hi) / 2; if (error(mid) * error(lo) > 0) lo = mid; else hi = mid; } return (lo + hi) / 2; };
   const above = (P, i) => { const c = get(P, CROUP), d = unit(sub(get(P, WITHERS), c)), p = sub(get(P, i), c); return p[1] * d[2] - p[2] * d[1]; };
-  const face = P => { const a = get(P, CROUP), b = get(P, WITHERS), o = get(P, POLL), m = get(P, MUZZLE); let f = (Math.atan2(m[1] - o[1], m[2] - o[2]) - Math.atan2(b[1] - a[1], b[2] - a[2])) / DEG - NECK.face; while (f > 180) f -= 360; while (f < -180) f += 360; return f; };
-  for (let round = 0; round < 3; round++) {
-    NECK_SET.tilt = solve(-5, 25, tilt => above(straighten(top, 1, NECK_SET.poll, tilt), POLL) + 2);
-    NECK_SET.poll = solve(-70, 70, atPoll => face(straighten(top, 1, atPoll, NECK_SET.tilt)));
-  }
+  let lo = -5, hi = 25;
+  for (let n = 0; n < 30; n++) { const mid = (lo + hi) / 2; if ((above(straighten(top, 1, 0, mid), POLL) + 2) * (above(straighten(top, 1, 0, lo), POLL) + 2) > 0) lo = mid; else hi = mid; }
+  NECK_SET.tilt = (lo + hi) / 2;
 }
 /** The jump before it is thrown into the air, neck stretched: growing through the ascent, given back before landing. */
 function stretched(t) {
-  const amount = smooth(t, 0.04, 0.36) * (1 - smooth(t, 0.56, 0.8));
-  return amount > 0 ? straighten(gathered(t), amount, NECK_SET.poll) : gathered(t);
+  const amount = smooth(t, 0.02, 0.2) * (1 - smooth(t, 0.58, 0.8));
+  if (amount <= 0) return gathered(t);
+  // the face is hung by the ground, not by the body: however steeply the horse is climbing, it stays near the vertical
+  const P = straighten(gathered(t), amount, 0), o = get(P, POLL), m = get(P, MUZZLE);
+  let off = Math.atan2(m[1] - o[1], m[2] - o[2]) / DEG + attitude(t) - NECK.face;
+  while (off > 180) off -= 360; while (off < -180) off += 360;
+  for (let i = 0; i < N; i++) if (flex[i] > 0) put(P, i, pitch(get(P, i), o, off * DEG * amount * flex[i]));
+  return P;
 }
 const turn = (p, degrees) => pitch(p, [0, 0, 0], -degrees * DEG); // nose up by `degrees`, about the origin
 const hooves = (P, pair) => { const c = [0, 0, 0]; for (const leg of pair) { const b = centroid(P, rings[leg].bottom); for (let k = 0; k < 3; k++) c[k] += b[k] / 2; } return c; };
 const HIND = ['LH', 'RH'], FORE = ['LF', 'RF'];
-/** Nose-up angle through the jump. */
-const attitude = t => (t < JUMP.takeoff ? JUMP.rear * smooth(t, 0, JUMP.takeoff)
-  : t < JUMP.landing ? JUMP.rear - (JUMP.rear + JUMP.dive) * smooth(t, JUMP.takeoff, JUMP.landing)
-  : -JUMP.dive * (1 - smooth(t, JUMP.landing, JUMP.settled)));
 // Where the body has to be for its feet to be where the ground is. At take-off the hind hooves
 // stay planted (the ground carrying them back at its own pace) while the body rears over them;
 // at landing the same holds for the fore hooves. In between the body is simply in flight.
@@ -561,7 +570,7 @@ export function lines(P) {
   const c = (leg, n) => centroid(P, rings[leg][n]);
   const croup = get(P, nearest([0, 139, -84])), withers = get(P, WITHERS), poll = get(P, POLL), muzzle = get(P, nearest([0, 122, 126]));
   const line = unit(sub(withers, croup)), over = i => { const p = sub(get(P, i), croup); return Math.round(p[1] * line[2] - p[2] * line[1]); };
-  const out = { back: dir(croup, withers), neck: dir(withers, poll), head: dir(poll, muzzle), crestAboveLine: over(CREST), pollAboveLine: over(POLL), poll: [Math.round(poll[1]), Math.round(poll[2])], muzzle: [Math.round(muzzle[1]), Math.round(muzzle[2])], knee: centroid(P, rings.LF.hi).slice(1).map(Math.round) };
+  const out = { back: dir(croup, withers), neck: dir(withers, poll), head: dir(poll, muzzle), crestAboveLine: over(CREST), pollAboveLine: over(POLL), kneeToMuzzle: Math.round(len(sub(muzzle, centroid(P, rings.LF.hi)))), kneeBelowMuzzle: Math.round(muzzle[1] - centroid(P, rings.LF.hi)[1]) };
   for (const leg of legs) out[leg] = `${dir(c(leg, 'top'), c(leg, 'hi'))}/${dir(c(leg, 'lo'), c(leg, 'fetlock'))}`;
   return out;
 }

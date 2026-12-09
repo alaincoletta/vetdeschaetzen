@@ -271,6 +271,8 @@ const SPRING = { bottom: 0, coronet: 0, fetlock: 0.2, lo: 0.55, hi: 0.65, top: 1
 for (const r of Object.values(rings)) for (const name of ORDER) for (const i of r[name]) spring[i] = SPRING[name];
 // the neck is carried from the withers up, the poll flexes over its top third, the tail hangs from its dock
 const carry = Float32Array.from({ length: N }, (_, i) => (HEAD.includes(i) ? 1 : REST[i * 3 + 1] > 110 && !ringOf.has(i) ? smooth(REST[i * 3 + 2], 44, 84) : 0));
+// for the bascule the whole neck bends, evenly from the withers to the poll
+const reach = Float32Array.from({ length: N }, (_, i) => (HEAD.includes(i) ? 1 : REST[i * 3 + 1] > 106 && !ringOf.has(i) ? Math.min(1, Math.max(0, (REST[i * 3 + 2] - 30) / 68)) : 0));
 const flex = Float32Array.from({ length: N }, (_, i) => (HEAD.includes(i) ? 1 : REST[i * 3 + 1] > 110 && !ringOf.has(i) ? smooth(REST[i * 3 + 2], 62, 100) * 0.85 : 0));
 const along = Float32Array.from({ length: N }, (_, i) => (TAIL.includes(i) ? Math.min(1, Math.max(0, (-88 - REST[i * 3 + 2]) / 82)) : -1));
 
@@ -390,18 +392,24 @@ const JUMP = {
   takeoff: 0.147,  // the hind hooves leave the ground
   landing: 0.79,   // the fore hooves meet it
   settled: 0.93,   // the hind hooves are down too
-  height: 40,      // what the flight adds at its apex to the height the take-off has already won
+  height: 52,      // what the flight adds at its apex to the height the take-off has already won
   rear: 38,        // degrees the body points up at take-off
   dive: 30,        // degrees it points down at landing
   pace: 395 / 0.74, // ground speed, model units per second (the same canter as the strides around it)
   trunk: [[0, 12], [0.45, 8], [0.8, 17], [1, 28]],
   LF: [[0, 12], [0.16, 'tuck'], [0.56, 'tuck'], [0.7, 14.6], [0.77, 16.4], [0.8, 17.6], [0.82, 18], [0.9, 20.4], [0.95, 23.5], [1, 28]],
   RF: [[0, 12], [0.16, 'tuck'], [0.54, 'tuck'], [0.68, 12], [0.75, 14], [0.776, 15], [0.86, 17], [0.93, 20.5], [1, 28]],
-  LH: [[0, 12], [0.147, 'push'], [0.27, 'push'], [0.45, 'fold'], [0.6, 'kick'], [0.76, 8.5], [0.9, 11.2], [0.925, 11.4], [1, 13]],
-  RH: [[0, 12], [0.147, 'push'], [0.27, 'push'], [0.45, 'fold'], [0.6, 'kick'], [0.76, 7], [0.84, 9.2], [0.86, 9.5], [1, 13]],
+  LH: [[0, 12], [0.147, 'push'], [0.26, 'push'], [0.37, 'fold'], [0.45, 'fold'], [0.55, 'kick'], [0.63, 'kick'], [0.77, 8.5], [0.9, 11.2], [0.925, 11.4], [1, 13]],
+  RH: [[0, 12], [0.147, 'push'], [0.26, 'push'], [0.37, 'fold'], [0.45, 'fold'], [0.55, 'kick'], [0.63, 'kick'], [0.77, 7], [0.84, 9.2], [0.86, 9.5], [1, 13]],
 };
 /** How far past the gallop's own reach the hind legs are thrown back in the push, in degrees at the hip. */
 const PUSH = 30;
+/** The folded foreleg: how far past the gallop's lifted pose it is carried, and a trim (degrees) to lay the forearm level. */
+const TUCK = { fold: 1.5, level: 0 };
+/** The flexed hind legs over the fence: the gallop keyframe whose hock is bent to a right angle, swung back about the hip (degrees) until the gaskin lies level and the cannon hangs plumb. */
+const FOLD = { LH: { from: 7, swing: 40 }, RH: { from: 4.2, swing: 42 } };
+/** Over the fence the neck is lowered into line with the back and the face hangs vertical (degrees). */
+const BASCULE = { neck: 21, poll: 11 };
 const script = (keys, t) => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++; return [keys[i][1], keys[i + 1][1], smooth(t, keys[i][0], keys[i + 1][0])]; };
 const side = leg => (leg[0] === 'L' ? 1 : -1);
 /** Turn a whole mesh about a transverse axis through `pivot`: positive swings what hangs below it backwards. */
@@ -417,21 +425,35 @@ function gathered(t) {
     const part = LEGS[leg].part, at = f => transplant(part, f, trunk);
     if (typeof key === 'number') return at(key);
     if (key === 'tuck') {
-      // folded tighter than the gallop ever folds it: the leading foreleg's lifted pose, carried further and
-      // brought forward so the knee is up in front of the chest; the other foreleg borrows it
-      const fold = () => { const P = blendLimb('LF', at(3), at(12), 1.5), r = rings.LF, c = centroid(P, r.top); for (const n of ORDER.slice(0, 5)) for (const i of r[n]) put(P, i, pitch(get(P, i), c, -14 * DEG)); return P; };
-      if (leg === 'LF') return fold();
-      const mine = LEGS.RF.part;
-      return borrow('RF', 'LF', transplant(LEGS.LF.part, 3, trunk), (() => { const P = blendLimb('LF', transplant(LEGS.LF.part, 3, trunk), transplant(LEGS.LF.part, 12, trunk), 1.5), r = rings.LF, c = centroid(P, r.top); for (const n of ORDER.slice(0, 5)) for (const i of r[n]) put(P, i, pitch(get(P, i), c, -14 * DEG)); return P; })(), transplant(mine, 0, trunk), transplant(mine, 6, trunk));
+      // Folded tighter than the gallop ever folds it: the leading foreleg's lifted pose carried further, until the
+      // forearm lies level and the cannon is folded back under it. The other foreleg borrows it.
+      const lead = LEGS.LF.part;
+      const folded = blendLimb('LF', transplant(lead, 3, trunk), transplant(lead, 12, trunk), TUCK.fold);
+      const elbow = centroid(folded, rings.LF.top);
+      for (const n of ORDER.slice(0, 5)) for (const i of rings.LF[n]) put(folded, i, pitch(get(folded, i), elbow, TUCK.level * DEG));
+      return leg === 'LF' ? folded : borrow('RF', 'LF', transplant(lead, 3, trunk), folded, at(0), at(6));
     }
     // hind legs behind the horse: flexed up under the tail, or thrown straight out
     // at full stretch behind the hip, in line with the rearing body: the push that sends the horse up
     if (key === 'push') return swing(at(leg === 'LH' ? 17 : 15.5), hip(leg), PUSH);
-    if (key === 'fold') return swing(at(leg === 'LH' ? 8.5 : 6.8), hip(leg), 82);
+    // the gaskin level behind the stifle, the cannon hanging from the hock
+    if (key === 'fold') return swing(at(FOLD[leg].from), hip(leg), FOLD[leg].swing);
     if (key === 'kick') return swing(at(leg === 'LH' ? 17.5 : 15.6), hip(leg), 16);
     throw new Error(`unknown pose ${key}`);
   };
-  return combine(eachLeg(leg => { const [a, b, s] = script(JUMP[leg], t); return blendLimb(leg, pose(leg, a), pose(leg, b), s); }), trunk);
+  const P = combine(eachLeg(leg => { const [a, b, s] = script(JUMP[leg], t); return blendLimb(leg, pose(leg, a), pose(leg, b), s); }), trunk);
+  // the bascule: neck stretched forward and down, growing through the ascent and given back before landing
+  const stretch = smooth(t, 0.04, 0.36) * (1 - smooth(t, 0.56, 0.8));
+  if (stretch > 0) {
+    const withers = get(P, WITHERS), poll = pitch(get(P, POLL), withers, BASCULE.neck * DEG * stretch);
+    for (let i = 0; i < N; i++) {
+      let p = get(P, i);
+      if (reach[i] > 0) p = pitch(p, withers, BASCULE.neck * DEG * stretch * reach[i]);
+      if (flex[i] > 0) p = pitch(p, poll, BASCULE.poll * DEG * stretch * flex[i]);
+      put(P, i, p);
+    }
+  }
+  return P;
 }
 const turn = (p, degrees) => pitch(p, [0, 0, 0], -degrees * DEG); // nose up by `degrees`, about the origin
 const hooves = (P, pair) => { const c = [0, 0, 0]; for (const leg of pair) { const b = centroid(P, rings[leg].bottom); for (let k = 0; k < 3; k++) c[k] += b[k] / 2; } return c; };
@@ -482,10 +504,24 @@ export const facts = {
   passage: { period: PASSAGE.period, travel: PASSAGE.stride * BUILD.z / PASSAGE.stance },
   gallop: { travel: 395 * BUILD.z },
   // `over`: the moment the fence is under the middle of the horse, placed so fore and hind hooves clear it alike
-  jump: { seconds: JUMP.seconds, takeoff: JUMP.takeoff, landing: JUMP.landing, over: 0.4, from: 12, to: 13 },
+  jump: { seconds: JUMP.seconds, takeoff: JUMP.takeoff, landing: JUMP.landing, over: 0.41, from: 12, to: 13 },
 };
 
+/** Angles (degrees; 0 forward, 90 up, -90 down, ±180 back) of the lines a jumping horse is judged by. */
+export function lines(P) {
+  const dir = (a, b) => Math.round(Math.atan2(b[1] - a[1], b[2] - a[2]) / DEG);
+  const c = (leg, n) => centroid(P, rings[leg][n]);
+  const croup = get(P, nearest([0, 139, -84])), withers = get(P, WITHERS), poll = get(P, POLL), muzzle = get(P, nearest([0, 122, 126]));
+  const out = { back: dir(croup, withers), neck: dir(withers, poll), head: dir(poll, muzzle) };
+  for (const leg of legs) out[leg] = `${dir(c(leg, 'top'), c(leg, 'hi'))}/${dir(c(leg, 'lo'), c(leg, 'fetlock'))}`;
+  return out;
+}
+
 if (process.argv[1] === import.meta.filename) {
+  if (process.argv[2] === 'lines') {
+    for (const t of (process.argv[3] || '0.147,0.3,0.4,0.47,0.55,0.62').split(',').map(Number)) console.log(t, JSON.stringify(lines(jump(t))));
+    process.exit(0);
+  }
   const { sideView } = await import('./view.mjs');
   const which = process.argv[2] || 'jump', fn = { piaffe, passage, jump }[which];
   const shown = (process.argv[3] || '0,0.08,0.147,0.25,0.4,0.5,0.62,0.72,0.79,0.86,0.93,1').split(',').map(Number);

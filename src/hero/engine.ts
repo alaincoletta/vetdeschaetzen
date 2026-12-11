@@ -59,9 +59,11 @@ export class HeroEngine {
   private readonly resizeObserver: ResizeObserver
   private readonly visibility: IntersectionObserver
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  private readonly stacked = window.matchMedia('(max-width: 900px)')
 
   private width = 1
   private height = 1
+  private navBottom = 0
   private raf = 0
   private last = 0
   private time = 0 // seconds into the loop (see performance.ts)
@@ -162,9 +164,11 @@ export class HeroEngine {
     el.addEventListener('pointercancel', this.onPointerEnd, { signal })
     el.addEventListener('click', this.onClick, { signal })
     document.addEventListener('visibilitychange', () => this.schedule(), { signal })
+    this.stacked.addEventListener('change', () => this.resize(), { signal })
 
     this.resizeObserver = new ResizeObserver(() => this.resize())
     this.resizeObserver.observe(el)
+    this.resizeObserver.observe(opts.stage)
     this.visibility = new IntersectionObserver(([entry]) => { this.onScreen = entry.isIntersecting; this.schedule() })
     this.visibility.observe(el)
     this.resize()
@@ -178,7 +182,7 @@ export class HeroEngine {
   }
 
   private readonly onPointer = (e: PointerEvent) => {
-    const rect = this.opts.container.getBoundingClientRect()
+    const rect = this.opts.stage.getBoundingClientRect()
     const p = this.pointer
     p.touch = e.pointerType !== 'mouse'
     p.x = e.clientX - rect.left
@@ -186,8 +190,12 @@ export class HeroEngine {
     if (p.touch && e.type === 'pointermove' && e.pressure === 0) return
     // the plate lets go before any part of it, handle included, would reach the navigation bar
     const nav = this.opts.container.querySelector('header')
-    const top = (p.touch ? p.y - this.plate.height * 0.62 : p.y) - this.plate.height / 2 - PLATE_HEADROOM
-    p.inside = this.isPlateArea(e) && (!nav || top > nav.getBoundingClientRect().bottom - rect.top)
+    const navBottom = nav ? nav.getBoundingClientRect().bottom - rect.top : 0
+    this.navBottom = navBottom
+    const inStage = p.x >= 0 && p.x <= this.width && p.y >= 0 && p.y <= this.height
+    const top = p.y - this.plate.height / 2 - PLATE_HEADROOM
+    const clearsNav = p.touch ? p.y > navBottom : top > navBottom
+    p.inside = inStage && this.isPlateArea(e) && clearsNav
     window.clearTimeout(this.releaseTimer)
     this.opts.container.classList.toggle('is-carrying', p.inside)
   }
@@ -204,7 +212,9 @@ export class HeroEngine {
   }
 
   private readonly onClick = (e: MouseEvent) => {
-    if (!this.isPlateArea(e) || this.holdLeft > 0) return
+    const rect = this.opts.stage.getBoundingClientRect()
+    const y = e.clientY - rect.top
+    if (!this.isPlateArea(e) || y < 0 || y > this.height || this.holdLeft > 0) return
     this.holdLeft = HOLD_TIME
     this.exposeFull = true
     this.plate.flash = 1
@@ -213,43 +223,53 @@ export class HeroEngine {
   // ── layout ──────────────────────────────────────────────────────
 
   private resize() {
-    const el = this.opts.container
+    const el = this.opts.stage
     const w = Math.max(1, el.clientWidth), h = Math.max(1, el.clientHeight)
+    if (this.pointer.touch && this.pointer.inside && Math.abs(w - this.width) > 8) {
+      this.pointer.inside = false
+      this.opts.container.classList.remove('is-carrying')
+    }
     this.width = w
     this.height = h
+    const nav = this.opts.container.querySelector('header')
+    this.navBottom = nav ? nav.getBoundingClientRect().bottom - el.getBoundingClientRect().top : 0
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     this.renderer.setSize(w, h, false)
     this.radiograph.setSize(w, h, this.renderer.getPixelRatio())
 
-    // Frame the horse: half the width on a wide banner, nearly all of it on a phone.
+    // Frame the horse: half the width on a wide banner, centred in its own stage on mobile.
     const aspect = w / h
-    const wide = THREE.MathUtils.smoothstep(aspect, 0.75, 1.6)
+    const isStacked = this.stacked.matches
+    const wide = isStacked ? 0 : THREE.MathUtils.smoothstep(aspect, 0.75, 1.6)
     const tan = Math.tan((FOV * Math.PI) / 360)
-    const span = THREE.MathUtils.lerp(0.98, 0.5, wide)
-    this.view.distance = Math.max(330 / (span * 2 * tan * aspect), 215 / (0.56 * 2 * tan)) * (this.debug.distance ?? 1)
+    const span = isStacked ? 0.88 : THREE.MathUtils.lerp(0.98, 0.5, wide)
+    const minVert = isStacked ? 235 : 215
+    this.view.distance = Math.max(330 / (span * 2 * tan * aspect), minVert / (0.56 * 2 * tan)) * (this.debug.distance ?? 1)
     this.view.target.set(0, 86, -8)
-    // on a phone the words are right above the horse: there the camera rises with it all the way
-    this.view.follow = THREE.MathUtils.lerp(1, 0.85, wide)
+    this.view.follow = isStacked ? 1 : THREE.MathUtils.lerp(1, 0.85, wide)
     this.camera.aspect = aspect
-    // slide the picture rather than turn the camera: text sits left (or above, on a phone)
-    const shiftX = THREE.MathUtils.lerp(0, 0.17, wide) * w
-    const shiftY = THREE.MathUtils.lerp(0.15, 0.04, wide) * h
+    // slide the picture rather than turn the camera: text sits left on desktop, below the stage on mobile
+    const shiftX = isStacked ? 0 : THREE.MathUtils.lerp(0, 0.17, wide) * w
+    const shiftY = (isStacked ? 0.02 : THREE.MathUtils.lerp(0.15, 0.04, wide)) * h
     this.camera.setViewOffset(w, h, -shiftX, -shiftY, w, h)
     this.camera.updateProjectionMatrix()
     // the plate's dock is a place on the page: fixed where the forelimbs stand, wherever the camera goes later
     const lift = this.lift
     this.lift = 0
     this.aim()
-    this.toScreen(this.dock, this.dockAt)
+    this.toScreen(this.v.set(this.dock.x, isStacked ? 36 : this.dock.y, this.dock.z), this.dockAt)
     this.lift = lift
     this.aim()
     this.radiograph.reference.value = -this.v.set(0, 90, -20).applyMatrix4(this.camera.matrixWorldInverse).z
     this.dust.setScale((h * this.renderer.getPixelRatio()) / (2 * tan))
     this.splash.setScale((h * this.renderer.getPixelRatio()) / (2 * tan))
 
-    const pw = THREE.MathUtils.clamp(w * 0.23, 190, 340)
+    const pw = isStacked
+      ? THREE.MathUtils.clamp(Math.min(w * 0.36, h * 0.38), 134, 200)
+      : THREE.MathUtils.clamp(w * 0.23, 190, 340)
     this.plate.width = Math.round(Math.min(pw, w * 0.56))
     this.plate.height = Math.round(this.plate.width * 0.8)
+    if (!this.pointer.inside) { this.plate.x = this.dockAt.x; this.plate.y = this.dockAt.y }
     if (!this.raf) this.frame(performance.now())
   }
 
@@ -345,7 +365,13 @@ export class HeroEngine {
     let tx = this.dockAt.x, ty = this.dockAt.y
     if (carried) {
       tx = ptr.x
-      ty = ptr.touch ? ptr.y - p.height * 0.62 : ptr.y // keep it clear of the fingertip
+      if (ptr.touch) {
+        const minY = this.navBottom + p.height / 2 + 26
+        const maxY = Math.max(minY, this.height - p.height / 2 - 10)
+        ty = THREE.MathUtils.clamp(ptr.y - p.height * 0.62, minY, maxY)
+      } else {
+        ty = ptr.y // mouse cursor is the plate itself
+      }
     }
     if (this.debug.plate) {
       tx = this.debug.plate.x; ty = this.debug.plate.y

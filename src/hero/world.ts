@@ -181,7 +181,7 @@ export class World {
 
     // light
     // the sky itself lights the scene (see `bake`); the hemisphere only lifts the deepest shadows
-    const hemi = new THREE.HemisphereLight('#dcecf7', '#b79e7a', 0.35)
+    const hemi = new THREE.HemisphereLight('#dcecf7', '#52483b', 0.3)
     this.sun = new THREE.DirectionalLight(PALETTE.sun, 3.6)
     this.sun.position.copy(SUN_DIRECTION).multiplyScalar(900).add(new THREE.Vector3(0, 80, 0))
     this.sun.target.position.set(0, 80, 0)
@@ -249,9 +249,9 @@ export class World {
   bake(renderer: THREE.WebGLRenderer): THREE.Texture {
     const probe = new THREE.Scene()
     const sky = new THREE.Mesh(this.sky.geometry, this.sky.material)
-    const sand = new THREE.Mesh(new THREE.CircleGeometry(8000, 24), new THREE.MeshBasicMaterial({ color: PALETTE.sand.clone().multiplyScalar(0.9) }))
+    const sand = new THREE.Mesh(new THREE.CircleGeometry(8000, 24), new THREE.MeshBasicMaterial({ color: PALETTE.sand.clone().multiplyScalar(0.32) }))
     sand.rotation.x = -Math.PI / 2
-    sand.position.y = -90
+    sand.position.y = -12
     probe.add(sky, sand)
     const pmrem = new THREE.PMREMGenerator(renderer)
     this.environment = pmrem.fromScene(probe, 0, 10, 20000)

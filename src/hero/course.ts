@@ -106,30 +106,31 @@ function logFence(): THREE.Group {
   const bark = paint('#5b4432', 1, 0.3), cut = paint('#b08c5c', 0.9), brush = paint('#3d5f36', 1, 0.28)
   const flagPole = paint('#e9e4d8', 0.7)
   for (const x of [118, -118]) {
-    const stump = new THREE.Mesh(new THREE.CylinderGeometry(19, 23, 64, 12), bark)
-    stump.position.set(x, 32, 0)
+    const stump = new THREE.Mesh(new THREE.CylinderGeometry(22, 26, 82, 12), bark)
+    stump.position.set(x, 41, 0)
     stump.castShadow = true
     group.add(stump)
   }
-  const log = pole(310, 17, bark, 78, 0)
+  const log = pole(310, 21, bark, 97, 0)
   group.add(log)
   for (const x of [155.2, -155.2]) {
-    const end = new THREE.Mesh(new THREE.CircleGeometry(16.5, 14), cut)
+    const end = new THREE.Mesh(new THREE.CircleGeometry(20.5, 14), cut)
     end.rotation.y = Math.sign(x) * Math.PI / 2
-    end.position.set(x, 78, 0)
+    end.position.set(x, 97, 0)
     group.add(end)
   }
   for (let i = 0; i < 15; i++) {
-    const tuft = new THREE.Mesh(new THREE.ConeGeometry(11 + (i % 3) * 2, 26 + (i % 4) * 5, 6), brush)
-    tuft.position.set(-140 + i * 20, 94 + ((i * 7) % 5) + tuft.geometry.parameters.height / 2 - 14, ((i % 3) - 1) * 4)
+    const h = 30 + (i % 4) * 5
+    const tuft = new THREE.Mesh(new THREE.ConeGeometry(12.5 + (i % 3) * 2, h, 6), brush)
+    tuft.position.set(-140 + i * 20, 97 + h / 2 + 2 + ((i * 7) % 4), ((i % 3) - 1) * 4)
     group.add(tuft)
   }
   // the horse travels towards +z with its left towards +x
   for (const [x, color] of [[172, '#f4f1ea'], [-172, '#c8242b']] as const) {
-    group.add(box(3, 150, 3, flagPole, x, 0, 0))
+    group.add(box(3.2, 172, 3.2, flagPole, x, 0, 0))
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(26, 20), new THREE.MeshStandardMaterial({ color, roughness: 0.8, emissive: color, emissiveIntensity: 0.35, side: THREE.DoubleSide }))
     flag.rotation.y = Math.PI / 2
-    flag.position.set(x, 138, -14)
+    flag.position.set(x, 158, -14)
     group.add(flag)
   }
   return group

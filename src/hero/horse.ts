@@ -251,9 +251,16 @@ export function coatMaterial(environment: THREE.Texture, coat: Coat): THREE.Mesh
       .replace('#include <roughnessmap_fragment>', /* glsl */ `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor + (coatBroad - 0.5) * 0.16, 0.34, vGloss);`)
       .replace('#include <lights_physical_fragment>', /* glsl */ `#include <lights_physical_fragment>
+        float coatUp = inverseTransformDirection( normal, viewMatrix ).y;
         #ifdef USE_SHEEN
-          material.sheenColor *= 1.0 - vGloss;
+          material.sheenColor *= (1.0 - vGloss) * mix(0.18, 1.0, smoothstep(-0.3, 0.25, coatUp));
         #endif`)
+      .replace('#include <lights_fragment_maps>', /* glsl */ `#include <lights_fragment_maps>
+        // The ground directly beneath the horse lies in its own shadow: occlude downward environment bounce
+        // so the lower barrel rolls smoothly into dark shadow instead of reflecting a bright sand band.
+        float bellyAO = mix(0.18, 1.0, smoothstep(-0.45, 0.22, coatUp));
+        radiance *= bellyAO;
+        iblIrradiance *= mix(0.4, 1.0, bellyAO);`)
   }
   return material
 }

@@ -57,6 +57,15 @@
 .steps h3 { margin: 0; font-family: var(--serif); font-size: 1.32rem; font-weight: 480; letter-spacing: -0.01em; }
 .steps p { margin: 0.4rem 0 0; max-width: 36rem; line-height: 1.55; opacity: 0.82; }
 
+/* ── touring orthopaedics ───────────────────────────────────── */
+
+.care { list-style: none; margin: 0; padding: 0; }
+.care li { padding: 1.45rem 0; border-top: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+.care li:last-child { border-bottom: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+.care__tag { display: block; font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--xray-deep); }
+.care h3 { margin: 0.35rem 0 0; font-family: var(--serif); font-size: 1.32rem; font-weight: 480; letter-spacing: -0.01em; line-height: 1.25; }
+.care p { margin: 0.4rem 0 0; max-width: 36rem; line-height: 1.55; opacity: 0.82; }
+
 /* ── imaging: the page turns into the plate ─────────────────── */
 
 .band--xray {

@@ -4,24 +4,47 @@ import './Sections.css'
 
 const steps = [
   {
-    title: 'History and first impression',
-    text: 'What the horse has done, what you want it to do, and how it stands in front of us: conformation, symmetry, feet, the way it carries itself.',
+    title: 'Aligned with your team at home',
+    text: 'Before travelling, we agree on the scope, radiographic views and priorities with you, your trainer and your home veterinarian — tailored to the discipline and to North American or international expectations.',
   },
   {
-    title: 'Clinical examination',
-    text: 'Heart, lungs, eyes, mouth and skin, then hands over every limb and along the back: heat, filling, pain, range of motion.',
+    title: 'On site, anywhere in Europe',
+    text: 'At the yard across Europe: history, conformation, symmetry and feet, followed by a full clinical examination and careful palpation over every limb, joint and along the back.',
   },
   {
     title: 'The horse in motion',
-    text: 'Walk and trot in hand on a hard surface, on the circle, flexion tests, and under saddle where that is the job the horse is being bought for.',
+    text: 'Walk and trot in hand on hard and soft ground, on the circle, flexion tests, and under saddle in the work the horse is being bought to do.',
   },
   {
-    title: 'Imaging, where it answers a question',
-    text: 'Radiographs of the regions that matter for the intended use, and ultrasound when a tendon or ligament asks for it.',
+    title: 'Imaging that travels cleanly',
+    text: 'Portable digital radiographs of the regions that matter for the intended sport, and ultrasound when a tendon, ligament or joint asks for it — sent straight to your veterinarian at home in diagnostic quality.',
   },
   {
-    title: 'A report you can decide on',
-    text: 'Findings in plain language, each one weighed against what you intend to do with this horse. Not a pass or a fail: a clear picture of risk.',
+    title: 'A clear report across time zones',
+    text: 'Findings in plain language, each one weighed against what you intend to do with this horse, walked through directly with you and your home veterinarian before you commit and ship.',
+  },
+]
+
+const tourCare = [
+  {
+    tag: 'Arrival & baseline',
+    title: 'Settling in at your European base',
+    text: 'Post-travel and early-season orthopaedic assessment at your yard in Belgium or on the circuit — establishing how each horse moves and feels before the show schedule begins.',
+  },
+  {
+    tag: 'Through the tour',
+    title: 'Regular eyes on the string between shows',
+    text: 'Scheduled follow-up in training and after competition weeks to spot subtle shifts in balance, soundness or recovery early — before a minor compensation costs part of the season.',
+  },
+  {
+    tag: 'At the yard',
+    title: 'Targeted diagnostics when a question arises',
+    text: 'Focused orthopaedic evaluations, portable digital radiography and ultrasound brought directly to your European stable whenever a limb, joint or back needs a closer look.',
+  },
+  {
+    tag: 'Transatlantic continuity',
+    title: 'In step with your veterinarian at home',
+    text: 'Clinical notes, imaging and competition-compliant management kept aligned with your primary vet and trainer — from arrival in Europe right through pre-departure checks.',
   },
 ]
 
@@ -55,9 +78,10 @@ export function Sections() {
             covers for the jumping, youth and young-rider teams.
           </p>
           <p>
-            She also holds the US veterinary equivalence, with licences in Maryland and Florida, and works
-            for clients on both sides of the Atlantic: a horse examined in Europe can be bought with
-            confidence from North America.
+            A dual US and Belgian citizen holding the US veterinary equivalence, with licences in Maryland,
+            Florida and Belgium, she works across both sides of the Atlantic — travelling everywhere in Europe
+            to examine horses for North American and international buyers, and following visiting competition
+            stables through their European season.
           </p>
         </div>
         <dl className="record">
@@ -72,11 +96,18 @@ export function Sections() {
 
       <section id="examination" className="band band--paper band--ruled">
         <div className="band__intro">
-          <p className="eyebrow">The pre-purchase examination</p>
-          <h2>One careful afternoon, <em>so the years after it go well.</em></h2>
+          <p className="eyebrow">Pre-purchase · Across Europe</p>
+          <h2>Buying a horse in Europe, <em>with an eye you can trust on the ground.</em></h2>
+          <p>
+            When the horse is in Europe and you are in North America — or buying from abroad — Melanie travels
+            anywhere on the continent to examine it at the seller’s yard. Qualified on both sides of the
+            Atlantic, she bridges European and American pre-purchase expectations so nothing is lost in
+            translation.
+          </p>
           <p>
             A pre-purchase examination is not a verdict on the horse. It is an honest account of what is there
-            today, set against the work you have in mind — so the decision is yours, and it is an informed one.
+            today, set against the sport you have in mind — shared directly with you, your trainer and your
+            veterinarian at home.
           </p>
         </div>
         <ol className="steps">
@@ -90,13 +121,41 @@ export function Sections() {
         </ol>
       </section>
 
+      <section id="orthopaedics" className="band band--paper band--ruled">
+        <div className="band__intro">
+          <p className="eyebrow">Orthopaedics · European tour</p>
+          <h2>Sound through the European season, <em>from arrival to departure.</em></h2>
+          <p>
+            Alongside pre-purchase work, a dedicated clientele of North American and international stables —
+            whether keeping a European base in Belgium or flying horses over for the spring and summer circuit
+            — rely on Melanie for ongoing orthopaedic follow-up while campaigning in Europe.
+          </p>
+          <p>
+            It is the same discipline she brings to the Belgian national squad: watching competition horses in
+            work, catching small changes early, and coordinating closely with riders, trainers and home
+            veterinarians so a horse is never pushed past an emerging issue.
+          </p>
+        </div>
+        <ul className="care">
+          {tourCare.map(item => (
+            <li key={item.title}>
+              <span className="care__tag">{item.tag}</span>
+              <h3>{item.title}</h3>
+              <p>{item.text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <section id="imaging" className="band band--xray">
         <div className="band__intro">
           <p className="eyebrow">Imaging</p>
           <h2>What the hands suspect, <em>the plate confirms.</em></h2>
           <p>
-            Orthopaedics is where most purchase decisions are won or lost. Each view is chosen for a reason,
-            positioned with care, and read alongside the clinical findings rather than instead of them.
+            Whether weighing a purchase across an ocean or checking a competition horse mid-season, portable
+            radiography and ultrasound go wherever the horse is stabled. Each view is chosen for a reason,
+            positioned with care, and read alongside the clinical findings — ready to share immediately with
+            your team at home.
           </p>
         </div>
         <ul className="views">
@@ -134,10 +193,10 @@ export function Sections() {
       <section id="contact" className="band band--paper band--contact band--ruled">
         <div className="band__intro">
           <p className="eyebrow">Contact</p>
-          <h2>Found a horse? <em>Let’s look at it together.</em></h2>
+          <h2>Buying in Europe, or campaigning here? <em>Let’s plan it together.</em></h2>
           <p>
-            Tell us about the horse, where it is stabled and what you hope to do with it, and we will arrange
-            the examination{site.area ? ` — ${site.area}` : ''}.
+            Tell us about the horse and where in Europe it is stabled — or share your dates and base for an
+            upcoming tour — and we will arrange the visit{site.area ? ` — ${site.area}` : ''}.
           </p>
         </div>
         {contact.length > 0 ? (
@@ -156,7 +215,7 @@ export function Sections() {
 
       <footer className="footer">
         <span>© {YEAR} {site.name}</span>
-        <span>{vet.name}, {vet.credentials} · Equine orthopaedics · Pre-purchase examinations</span>
+        <span>{vet.name}, {vet.credentials} · Sport-horse orthopaedics · European pre-purchase examinations</span>
       </footer>
     </>
   )

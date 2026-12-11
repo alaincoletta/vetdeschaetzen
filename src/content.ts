@@ -11,8 +11,8 @@ export const record: { label: string; value: string }[] = [
   { label: 'Olympic Games', value: 'Tokyo 2020 · Paris 2024' },
   { label: 'World Championships', value: 'Tryon 2018 · Herning 2022 · Aachen 2026' },
   { label: 'Belgian national teams', value: 'Dressage team veterinarian · with the teams since 2015' },
-  { label: 'United States', value: 'Licensed in Maryland and Florida' },
-  { label: 'Own practice', value: 'Since 2010, for pre-purchase examinations and orthopaedics' },
+  { label: 'United States & Europe', value: 'Dual US–Belgian citizen · licensed in Maryland, Florida & Belgium' },
+  { label: 'Where she works', value: 'Based in Belgium · travels across Europe for buyers & touring stables' },
 ]
 
 export interface Talk {

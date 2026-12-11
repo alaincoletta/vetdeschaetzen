@@ -90,23 +90,25 @@ export function Hero() {
         </a>
         <nav aria-label="Primary">
           <a href="#about">Dr. de Schaetzen</a>
-          <a href="#examination">The examination</a>
+          <a href="#examination">Buying in Europe</a>
+          <a href="#orthopaedics">Orthopaedics on tour</a>
           <a href="#imaging">Imaging</a>
           <a className="nav__cta" href="#contact">Contact</a>
         </nav>
       </header>
 
       <div className="hero__copy" data-plate-ignore>
-        <p className="eyebrow">Dr. Melanie de Schaetzen · Equine orthopaedics · Pre-purchase examinations</p>
+        <p className="eyebrow">Dr. Melanie de Schaetzen · Sport-horse orthopaedics · European pre-purchase</p>
         <h1 id="hero-title">See the horse <em>beneath</em> the horse.</h1>
         <p className="lede">
-          Buying a horse is a decision about years of partnership. The veterinarian of the Belgian
-          dressage team brings a championship eye and clear imaging to it, so you know exactly what
-          you are looking at before you say yes.
+          For American and international buyers sourcing a sport horse anywhere in Europe — and for
+          visiting stables campaigning here on tour. The veterinarian of the Belgian dressage team
+          travels continent-wide for pre-purchase examinations and orthopaedic follow-up.
         </p>
         <div className="hero__actions">
-          <a className="button" href="#contact">Arrange an examination</a>
-          <a className="link" href="#examination">How it works <span aria-hidden="true">↓</span></a>
+          <a className="button" href="#contact">Arrange a visit</a>
+          <a className="link" href="#examination">Buying in Europe <span aria-hidden="true">↓</span></a>
+          <a className="link" href="#orthopaedics">On tour <span aria-hidden="true">↓</span></a>
         </div>
       </div>
     </section>
